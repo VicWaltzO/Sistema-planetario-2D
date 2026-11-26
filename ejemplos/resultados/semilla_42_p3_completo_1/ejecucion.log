@@ -1,0 +1,9 @@
+semilla=42
+planetas=3
+modelo=completo
+paso_s=3.6000000000000000e+03
+cuerpo=0 categoria=estrella
+cuerpo=1 categoria=neptuniano
+cuerpo=2 categoria=gigante_gaseoso
+cuerpo=3 categoria=gigante_gaseoso
+fin=limite_de_pasos tiempo_s=1.7640000000000000e+05

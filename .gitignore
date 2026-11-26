@@ -1,0 +1,4 @@
+/build-*/
+/resultados/
+/pruebas/__pycache__/
+*.exe

@@ -1,0 +1,14 @@
+semilla=42
+planetas=5
+modelo=completo
+perfil=solar
+paso_s=3.6000000000000000e+03
+masa_sol_kg=1.9884700000000000e+30
+pasos_por_registro=120
+intervalo_real_objetivo_s=5.0000000000000000e-01
+cuerpo=1 categoria=terrestre nombre=Mercurio
+cuerpo=2 categoria=terrestre nombre=Venus
+cuerpo=3 categoria=terrestre nombre=Tierra
+cuerpo=4 categoria=terrestre nombre=Marte
+cuerpo=5 categoria=gigante_gaseoso nombre=Júpiter
+fin=limite_de_pasos tiempo_s=8.7480000000000000e+05
