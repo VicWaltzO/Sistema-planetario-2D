@@ -2,3 +2,5 @@
 /resultados/
 /pruebas/__pycache__/
 *.exe
+*.obj
+*.pdb

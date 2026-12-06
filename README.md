@@ -1,98 +1,73 @@
-# Simulador Gravitatorio Planetario 2D
+# Simulador gravitatorio planetario 2D
 
-Proyecto didáctico de Fundamentos de Programación de la Universidad Nacional de Ingeniería (UNI). Simula una estrella fija y de cero a diez planetas configurados por terminal. Incluye un perfil del Sistema Solar con los ocho planetas y Plutón. El motor calcula el movimiento en dos dimensiones y exporta sus estados en unidades del Sistema Internacional.
+Proyecto para Fundamentos de Programación en Física. El programa integra el movimiento de planetas en dos dimensiones alrededor de una estrella fija. Conserva la atracción entre planetas, muestra una ventana SFML y exporta datos en unidades del Sistema Internacional.
 
-## Requisitos y compilación
+## Compilación en Windows
 
-El proyecto usa C++17. Los comandos para Windows usan GCC de MSYS2 UCRT64, CMake 3.28 o posterior y Ninja. La configuración intenta reutilizar SFML **3.1.0** si está disponible para el compilador elegido. En la primera configuración sin una instalación compatible, CMake necesita Git y acceso a Internet para descargar esa versión con `FetchContent`. La ventana usa Segoe UI de Windows. Se puede elegir otra fuente TTF mediante la variable de entorno `SIMULADOR_FUENTE`. [Documentación de SFML 3.1.0](https://www.sfml-dev.org/documentation/3.1.0/)
-
-Desde PowerShell, en la carpeta que contiene este README, ejecuta los comandos siguientes. Puedes abrir esa carpeta como proyecto en Visual Studio Code.
+Se necesitan CMake, Ninja, GCC de MSYS2 UCRT64 y SFML 3.1.0. CMake descarga SFML si no la encuentra en el sistema; la primera configuración puede tardar. Desde PowerShell:
 
 ```powershell
+Set-Location "C:\Users\vicve\Documents\ChatGPT\trabajitos\SimuladorGravitatorio"
 $env:PATH = "C:\msys64\ucrt64\bin;$env:LOCALAPPDATA\Microsoft\WinGet\Links;$env:PATH"
-cmake -S . -B build-e0 -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-e0 -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release -DSIMULADOR_GRAFICO=ON
 cmake --build build-e0
-if ($LASTEXITCODE -eq 0) {
-    .\build-e0\SimuladorGravitatorio.exe
-}
+.\build-e0\SimuladorGravitatorio.exe --semilla 42
 ```
 
-Para compilar solo el motor numérico y la exportación, usa una carpeta de compilación diferente.
+Para ejecutar solo el motor numérico:
 
 ```powershell
-cmake -S . -B build-numerico -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DSIMULADOR_GRAFICO=OFF -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-numerico -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release -DSIMULADOR_GRAFICO=OFF
 cmake --build build-numerico
-.\build-numerico\SimuladorGravitatorio.exe --sin-graficos --semilla 42 --pasos 243
+.\build-numerico\SimuladorGravitatorio.exe --sin-graficos --semilla 42 --pasos 8760
 ```
 
-## Configuración por terminal
-
-Al iniciar el programa, introduce la masa de la estrella, la cantidad de planetas y un par de valores por línea para cada planeta. Usa un punto como separador decimal.
+`--ayuda` enumera los argumentos. `--pasos 0` exporta solo las condiciones iniciales. El programa muestra este menú:
 
 ```text
-Masa del Sol (UMS): 1
-Cantidad de planetas: 3
-Planeta 1 (UMT UA): 1 0.8
-Planeta 2 (UMT UA): 15 1.5
-Planeta 3 (UMT UA): 150 3
+1. Configurar sistema planetario
+2. Simular el Sistema Solar
+3. Salir
 ```
 
-| Dato | Valores admitidos |
-|---|---|
-| Masa estelar en masas solares (UMS) | Mayor que 0 y hasta 3 |
-| Cantidad de planetas | De 0 a 10. Con 0 se muestra solo el Sol. |
-| Masa planetaria en masas terrestres (UMT) | De 0 a 400, incluidos ambos extremos |
-| Distancia al Sol en unidades astronómicas (UA) | De 0,001 a 15, incluidos ambos extremos. El umbral de encuentro fija el mínimo. |
+En el modo manual se solicita la masa estelar entre **0,5 y 3 UMS**, la cantidad de planetas entre **2 y 5**, y luego una línea `masa distancia` por planeta. La masa planetaria puede estar entre **0 y 150 UMT**; la distancia inicial, entre **0,2 y 5 UA**. Usa punto decimal. Masa cero representa una partícula de prueba. El programa vuelve a pedir entradas fuera de esos rangos.
 
-Los planetas de masa cero funcionan como partículas de prueba. El programa vuelve a pedir los datos inválidos y abre la ventana tras completar la configuración. Si no encuentra una distribución que deje al menos 0,03 UA entre los planetas, pide otra vez sus masas y distancias.
+La opción 2 carga los ocho planetas y Plutón del perfil solar ya incluido en el proyecto. Usa una representación 2D de posiciones y velocidades heliocéntricas. La época indicada en los datos originales es `2026-12-03 00:00 TDB`; su exactitud astronómica no se ha vuelto a contrastar en esta refactorización.
 
-La semilla se muestra en la consola y en la ventana, y se guarda en la bitácora. Usa `--semilla 42` con el mismo ejecutable y los mismos datos para reproducir el primer sistema. Con esa opción, cada sistema nuevo incrementa la semilla. `--ayuda` muestra las opciones disponibles. `--sin-graficos` usa la misma entrada y ejecuta hasta 8 760 pasos por defecto, con parada anticipada ante un encuentro o cuando salen todos los planetas. `--pasos` ajusta ese límite para el modo numérico y `--pasos 0` guarda las condiciones iniciales.
+## Controles de la ventana
 
-## Sistema Solar
+Haz clic en la ventana para usar el teclado. **Espacio** pausa o reanuda; **R** reinicia la misma configuración y la misma semilla; **N** cierra la ventana y vuelve al menú; **Esc** guarda y sale. Las teclas **1–5** eligen 0,1×, 1×, 2×, 5× y 10×. La ventana usa **Q/E** para alejar/acercar y arrastre con el botón izquierdo para mover la cámara. El zoom también modifica el tamaño visible de los cuerpos. Los tamaños y colores son ilustrativos, no proporcionales a los radios físicos.
 
-Escribe **S** y pulsa **Enter** cuando el programa pida la masa del Sol. El perfil carga los ocho planetas y Plutón con posiciones y velocidades heliocéntricas de JPL Horizons del **3 de diciembre de 2026 a las 00:00 TDB** (JD 2461377,5). Usa los centros de los cuerpos con IDs 199 a 999, centro solar `500@10` y eclíptica J2000. Las componentes X e Y se convierten de km y km/s a unidades del Sistema Internacional. [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/)
+## Modelo físico
 
-El dominio de este perfil es de 60 UA para incluir a Plutón. Las trayectorias resultantes son una aproximación 2D con el Sol fijo y las masas de las fichas planetarias de la NASA. [Fichas planetarias de la NASA](https://nssdc.gsfc.nasa.gov/planetary/planetfact.html)
-
-## Menú de la terminal
-
-Cuando se abra la ventana del simulador, vuelve a la terminal y déjala activa para usar el menú. En Windows, pulsa una tecla del menú para ejecutar su acción de inmediato. En una terminal POSIX, pulsa la tecla y luego **Enter**. Usa **Enter** al escribir los parámetros de un sistema.
-
-| Tecla | Acción |
-|---|---|
-| Espacio | Pausar o reanudar |
-| R | Reiniciar el mismo sistema desde el tiempo cero, limpiar las estelas y abrir una nueva carpeta de resultados |
-| N | Guardar la ejecución, cerrar la ventana y pedir en terminal la configuración de otro sistema |
-| 1 / 2 / 3 / 4 / 5 | Seleccionar, respectivamente, ×0,1 / ×1 / ×2 / ×5 / ×10 |
-| 9 | Seleccionar ×1000 |
-| Esc | Guardar el estado final y salir del programa |
-
-Cada sistema nuevo empieza en ×1. El factor aparece junto al tiempo simulado y ajusta la frecuencia de integración a partir de 240 pasos por segundo real. **R** conserva el factor seleccionado.
-
-## Cámara y cierre en la ventana
-
-Con la ventana gráfica activa, mantén pulsado el botón izquierdo y arrastra para desplazar la vista. Usa **Q** para alejar o **E** para acercar el zoom alrededor del centro de la ventana. El botón de cierre guarda la ejecución y sale del programa.
-
-## Física e integración
-
-El Sol permanece fijo en el origen. En la configuración manual, la semilla determina el ángulo inicial de cada planeta y su rapidez tangencial inicial, entre un 8 % y un 12 % por encima o por debajo de la rapidez circular calculada con la masa estelar elegida. Los ángulos iniciales respetan la separación mínima de 0,03 UA entre pares. Al pulsar **R**, el programa recupera las mismas masas, posiciones y velocidades iniciales.
-
-Cada planeta recibe la atracción newtoniana de la estrella y de los demás planetas. El cálculo recorre cada pareja planetaria una vez y actualiza las dos contribuciones. Una partícula de prueba recibe las aceleraciones gravitatorias y su contribución a la aceleración de los demás cuerpos es cero. Velocity Verlet usa un paso fijo de 3 600 s. Primero predice todas las posiciones con la aceleración anterior, luego evalúa todas las aceleraciones en las posiciones nuevas y, finalmente, actualiza las velocidades con el promedio de ambas aceleraciones.
-
-Consulta el [UML del simulador](UML.md) para ver cómo se distribuyen las responsabilidades en el código.
-
-El motor examina el segmento de separación relativa durante cada paso. Los umbrales numéricos son 0,001 UA con el Sol y 0,03 UA entre planetas. Si varios pares cruzan su umbral, se registra el primer cruce estimado, junto con la menor separación estimada de ese par y su instante. La simulación conserva el último estado válido. El dominio de cálculo termina a 15 UA en la configuración manual y a 60 UA en el perfil del Sistema Solar.
-
-## Resultados
-
-Se crea una carpeta bajo `resultados/` relativa al directorio de ejecución. Su nombre sigue el formato `semilla_<semilla>_p<cantidad>_completo_<repetición>` o `sistema_solar_2026-12-03_<repetición>`. Cada carpeta contiene `planetas.txt` con los datos físicos en formato CSV y `ejecucion.txt` con la configuración, los incidentes y el motivo de cierre.
+Para cada planeta de posición `(x,y)` se calcula la aceleración del Sol con la ley de Newton y se suman las aceleraciones de los otros planetas. El Sol queda fijo en el origen. Todo el cálculo físico usa `double`. La integración usa **Velocity Verlet**, con paso fijo de **3 600 s**:
 
 ```text
-tiempo_s,id,masa_kg,x_m,y_m,vx_m_s,vy_m_s,ax_m_s2,ay_m_s2,estado
+x_nuevo = x + vx·dt + ½·ax·dt²
+y_nuevo = y + vy·dt + ½·ay·dt²
+v_nuevo = v + ½·(a_anterior + a_nueva)·dt
 ```
 
-El CSV tiene una sola cabecera. Las filas se ordenan por tiempo y luego por ID ascendente, según el orden de entrada de los planetas. El separador de columnas es la coma y el separador decimal es el punto. Las magnitudes físicas se escriben en notación científica con 17 cifras significativas.
+Primero se calculan las posiciones nuevas de **todos** los cuerpos; después, todas las aceleraciones nuevas; finalmente, las velocidades. La atracción planeta–planeta se aplica a cada pareja una sola vez.
 
-En ambos modos se guarda una muestra cada 120 pasos, equivalentes a 5 días simulados, con cualquier velocidad temporal. También se guardan el estado inicial, el final y una muestra cuando un planeta sale del dominio. La última fila de ese planeta queda marcada como `salida_del_dominio` y los demás conservan sus ID. Si coinciden varios motivos de registro se escribe una sola fila por planeta en ese paso.
+En los sistemas manuales, `srand(semilla)` permite repetir ángulos y velocidades iniciales con el mismo ejecutable. Cada ángulo se sortea; la rapidez inicial se calcula con `sqrt(G·M·(1 ± e)/r)`, donde `e` se sortea entre 0,02 y 0,08 y el signo también se sortea. El vector velocidad es `(-sen(ángulo), cos(ángulo))` multiplicado por esa rapidez: estrictamente perpendicular al radio inicial. Esta `e` es una **referencia kepleriana de arranque**, no la excentricidad garantizada después de las perturbaciones mutuas. El integrador deja evolucionar libremente las órbitas.
 
-El [reporte de implementación original](REPORTE.md) describe la versión previa a la entrada manual de parámetros.
+El programa detiene una integración al detectar una separación menor que **0,06 UA** con la estrella o **0,03 UA** entre planetas. Revisa el segmento de movimiento relativo dentro de cada paso y conserva el último estado válido. Son **límites numéricos de seguridad**, no radios físicos. Un planeta que sobrepasa 15 UA en modo manual o 60 UA en el perfil solar se elimina; si salen todos, termina la simulación. La estrella fija, el modelo plano, los umbrales y los límites de dominio restringen la fidelidad física. Los sistemas de planetas masivos y cercanos pueden ser físicamente inestables; un paso demasiado grande también puede introducir error numérico. No se corrigen las órbitas para que parezcan estables.
+
+## Resultados y pruebas
+
+Cada ejecución crea una carpeta nueva en `resultados/`. `planetas.txt` es un **CSV** con cabecera, ordenado por tiempo e ID; contiene `tiempo_s,id,masa_kg,x_m,y_m,vx_m_s,vy_m_s,rapidez_m_s,ax_m_s2,ay_m_s2,estado`. Se registra el inicio, cada 120 pasos, la salida de un planeta y el estado final. `ejecucion.txt` contiene configuración, incidentes y el motivo final: encuentro cercano, salida del dominio, cierre voluntario, reinicio, nuevo sistema o límite de pasos. Ambos se escriben con `fstream`.
+
+Para repetir la validación:
+
+```powershell
+python pruebas\validar.py build-numerico\SimuladorGravitatorio.exe
+python pruebas\comparar_pasos.py build-numerico\SimuladorGravitatorio.exe
+python pruebas\ventana.py build-e0\SimuladorGravitatorio.exe
+```
+
+La comparación de 1 800 s está en un script **separado**; el ejecutable final conserva 3 600 s. Consulta [UML.md](UML.md) y [REPORTE.md](REPORTE.md) para la estructura, los resultados y las limitaciones.
+
+## Asistencia de IA
+
+La **sección gráfica `visualizacion.cpp/.hpp` fue desarrollada mediante IA** y se conservó con cambios mínimos para conectar los nuevos controles. También hubo asistencia de IA en la revisión y edición del motor físico, la entrada, la exportación, las pruebas y esta documentación. Las decisiones físicas, rangos y requisitos provienen de las indicaciones del proyecto; el código y los resultados se comprobaron mediante compilación y pruebas reproducibles. Se recomienda que el equipo explique y pueda modificar cada ecuación antes de presentar el proyecto.

@@ -2,8 +2,6 @@
 
 #include "simulador.hpp"
 
-#include <functional>
-
 namespace Visualizacion {
 enum class Accion { Ninguna, Cerrar, Pausa, Reiniciar, NuevoSistema, CambiarVelocidad };
 
@@ -12,5 +10,5 @@ struct Entrada {
     double velocidad = 1.0;
 };
 
-bool ejecutar(const ConfiguracionSistema& configuracion, const std::function<Entrada()>& leerTerminal);
+bool ejecutar(const ConfiguracionSistema& configuracion);
 }

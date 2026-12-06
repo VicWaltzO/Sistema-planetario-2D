@@ -6,7 +6,10 @@
 inline constexpr double UA = 1.495978707e11;
 inline constexpr double DIA = 86400.0;
 inline constexpr double PASO = 3600.0;
-inline constexpr int MAX_PLANETAS = 10;
+inline constexpr double MASA_SOL = 1.98847e30;
+inline constexpr double MASA_TIERRA = 5.9722e24;
+inline constexpr int MAX_PLANETAS = 9;  // Ocho planetas y Pluton en el perfil solar.
+inline constexpr int MAX_PLANETAS_MANUALES = 5;
 inline constexpr int PASOS_POR_SEGUNDO_REAL = 240;
 extern const char* const NOMBRES[];
 
@@ -130,8 +133,8 @@ private:
     void guardarCuerpo(const CuerpoCeleste& cuerpo, long long paso);
 
     std::filesystem::path carpeta_;
-    std::ofstream datos_;
-    std::ofstream bitacora_;
+    std::fstream datos_;
+    std::fstream bitacora_;
     long long ultimoPaso_ = -1;
 };
 

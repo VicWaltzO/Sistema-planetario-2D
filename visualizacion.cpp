@@ -169,8 +169,7 @@ void actualizarTexto(sf::Text& resumen, sf::Text masas[], sf::Text& aviso,
         snprintf(linea, sizeof(linea), "Encuentro cercano: %s y %s.",
                  simulador.nombreCuerpo(encuentro.id1), simulador.nombreCuerpo(encuentro.id2));
     } else if (simulador.detenido()) {
-        snprintf(linea, sizeof(linea), "%s", simulador.pasos() == 0 ? "El sistema solo contiene el Sol."
-                                                                   : "Todos los cuerpos salieron del dominio.");
+        snprintf(linea, sizeof(linea), "%s", "Todos los cuerpos salieron del dominio.");
     } else {
         linea[0] = '\0';
     }
@@ -180,7 +179,7 @@ void actualizarTexto(sf::Text& resumen, sf::Text masas[], sf::Text& aviso,
 class Ventana {
 public:
     explicit Ventana(bool sistemaSolar);
-    bool procesarEventos();
+    Entrada procesarEventos();
     void reiniciar(const Simulador& simulador);
     void muestrear(const Simulador& simulador);
     void dibujar(const Simulador& simulador, bool pausado, double velocidad, bool actualizarResumen);
@@ -195,7 +194,7 @@ private:
     sf::Text masas_[MAX_PLANETAS + 1] = {{fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16},
                                        {fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16},
                                        {fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16},
-                                       {fuente_, "", 16}, {fuente_, "", 16}};
+                                       {fuente_, "", 16}};
     Estela estelas_[MAX_PLANETAS];
     sf::CircleShape estrella_;
     sf::CircleShape planetas_[MAX_PLANETAS];
@@ -244,10 +243,10 @@ void Ventana::procesarRaton(const sf::Event& evento) {
     }
 }
 
-bool Ventana::procesarEventos() {
+Entrada Ventana::procesarEventos() {
     while (const auto evento = ventana_.pollEvent()) {
         if (evento->is<sf::Event::Closed>()) {
-            return false;
+            return {Accion::Cerrar};
         }
         const auto* tecla = evento->getIf<sf::Event::KeyPressed>();
         if (tecla == nullptr) {
@@ -256,12 +255,21 @@ bool Ventana::procesarEventos() {
         }
         using Tecla = sf::Keyboard::Key;
         switch (tecla->code) {
+            case Tecla::Escape: return {Accion::Cerrar};
+            case Tecla::Space: return {Accion::Pausa};
+            case Tecla::R: return {Accion::Reiniciar};
+            case Tecla::N: return {Accion::NuevoSistema};
+            case Tecla::Num1: return {Accion::CambiarVelocidad, 0.1};
+            case Tecla::Num2: return {Accion::CambiarVelocidad, 1.0};
+            case Tecla::Num3: return {Accion::CambiarVelocidad, 2.0};
+            case Tecla::Num4: return {Accion::CambiarVelocidad, 5.0};
+            case Tecla::Num5: return {Accion::CambiarVelocidad, 10.0};
             case Tecla::Q: camara_.zoom(1.0f / 1.2f); break;
             case Tecla::E: camara_.zoom(1.2f); break;
             default: break;
         }
     }
-    return true;
+    return {};
 }
 
 void Ventana::reiniciar(const Simulador& simulador) {
@@ -308,8 +316,7 @@ void Ventana::dibujar(const Simulador& simulador, bool pausado, double velocidad
 
 }  // namespace Visualizacion
 
-bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion,
-                            const std::function<Entrada()>& leerTerminal) {
+bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
     Ventana ventana(configuracion.sistemaSolar);
     Ejecucion ejecucion;
     ejecucion.iniciar(configuracion);
@@ -323,7 +330,6 @@ bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion,
     bool actualizarResumen = true;
 
     while (true) {
-        // A 1000x se necesitan 4000 pasos por fotograma a 60 FPS.
         const double pasosPorSegundo = PASOS_POR_SEGUNDO_REAL * velocidad;
         const int maxPasosPorFotograma = max(256, static_cast<int>(pasosPorSegundo / 25.0));
         const auto instante = chrono::steady_clock::now();
@@ -335,11 +341,8 @@ bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion,
                              2.0 * maxPasosPorFotograma);
         }
 
-        if (!ventana.procesarEventos()) {
-            ejecucion.finalizar("cierre_normal");
-            return false;
-        }
-        for (Entrada entrada = leerTerminal(); entrada.accion != Accion::Ninguna; entrada = leerTerminal()) {
+        const Entrada entrada = ventana.procesarEventos();
+        if (entrada.accion != Accion::Ninguna) {
             if (entrada.accion == Accion::Cerrar || entrada.accion == Accion::NuevoSistema) {
                 const bool nuevoSistema = entrada.accion == Accion::NuevoSistema;
                 ejecucion.finalizar(nuevoSistema ? "nuevo_sistema" : "cierre_normal");

@@ -1,22 +1,20 @@
 // Prueba separada para la CRT de depuración de MSVC en Windows.
 #include <crtdbg.h>
 
-#define main entrada_del_programa
-#include "../main.cpp"
-#undef main
+#include "../fisica.cpp"
 
 bool probarArreglo() {
     Simulador simulador;
     ConfiguracionSistema configuracion;
     configuracion.masaEstrella = MASA_SOL;
     configuracion.semilla = 42;
-    for (int i = 0; i < MAX_PLANETAS; ++i) {
+    for (int i = 0; i < MAX_PLANETAS_MANUALES; ++i) {
         configuracion.planetas[i] = {MASA_TIERRA, (0.8 + i * 0.8) * UA};
     }
-    for (int cantidad = 0; cantidad <= MAX_PLANETAS; ++cantidad) {
+    for (int cantidad = 2; cantidad <= MAX_PLANETAS_MANUALES; ++cantidad) {
         configuracion.cantidad = cantidad;
         simulador.reiniciar(configuracion);
-        if (simulador.avanzar() != (cantidad > 0) || simulador.cantidad() != cantidad) {
+        if (!simulador.avanzar() || simulador.cantidad() != cantidad) {
             return false;
         }
         for (int i = 0; i < cantidad; ++i) {
@@ -55,6 +53,6 @@ int main() {
         cerr << "Fallo la comprobacion del arreglo durante la simulacion.\n";
         return EXIT_FAILURE;
     }
-    cout << "Arreglo verificado con 0 a 10 planetas y con el Sistema Solar. Sin bloques residuales en la CRT.\n";
+    cout << "Arreglo verificado con 2 a 5 planetas y con el Sistema Solar. Sin bloques residuales en la CRT.\n";
     return EXIT_SUCCESS;
 }

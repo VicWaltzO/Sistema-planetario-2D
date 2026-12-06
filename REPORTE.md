@@ -1,69 +1,70 @@
-# Reporte de implementación
+# Reporte de la refactorización final
 
-## Alcance
+## Versión conservada
 
-El programa genera un perfil solar reproducible con masas fijas, velocidades iniciales tangenciales no circulares y Júpiter a 3,5 UA. Integra con Velocity Verlet y conserva los controles de encuentros y salidas del dominio. Exporta los estados de todos los planetas a un CSV y permite desplazar la cámara y cambiar la escala de las órbitas y de los cuerpos visibles.
+Antes de editar se revisaron las fuentes y `git status`. La versión funcional previa quedó en la rama Git `codex/version-funcional-previa`, confirmación `9c8af02`. La refactorización está en `codex/refactorizacion-final`. Las carpetas y ZIP no rastreados que ya existían se dejaron intactos.
 
-La carpeta de trabajo no contenía el simulador previo mencionado en el encargo. El proyecto se creó en `SimuladorGravitatorio/` y sigue la configuración oficial de SFML con `FetchContent`. [Plantilla oficial de CMake de SFML](https://github.com/SFML/cmake-sfml-project)
+## Simplificaciones
 
-## Compilación y tamaño
+| Antes | Ahora |
+|---|---|
+| Entrada y captura de teclas de terminal con código específico de Windows/POSIX | Menú de tres opciones con `getline`; teclas de simulación capturadas por SFML en la propia ventana |
+| `mt19937`, distribuciones, `shuffle`, `optional`, `string_view`, `from_chars` y callback `std::function` | `srand(semilla)`, `rand()`, funciones convencionales, estructuras y arreglos |
+| Motor, exportación y entrada dentro de `main.cpp` | `main.cpp` para entrada; `fisica.cpp` para física y exportación; `visualizacion.cpp` para gráficos |
+| Diez planetas manuales y valores amplios | De 2 a 5 planetas; rangos físicos pedidos para el ejercicio |
+| Multiplicador 1000× | Solo 0,1× a 10× |
 
-Compilación verificada en Windows 11 con GCC 16.2.0 de MSYS2 UCRT64, CMake 4.2.3 y Ninja 1.13.2. Se construyó la versión gráfica en Release desde la etiqueta **3.1.0** de SFML y la versión numérica sin SFML en Debug. La validación adicional de memoria se compiló con MSVC 2022 x64.
+El arreglo de planetas usa memoria dinámica con `new[]` y `delete[]`. No se usa `std::vector`. Las ecuaciones de aceleración y Velocity Verlet aparecen como operaciones algebraicas por componentes. Se mantiene la detección de cruces de umbral dentro de cada paso para evitar evaluar una singularidad gravitatoria. La visualización existente se conservó salvo la conexión directa de los controles SFML y la reducción del arreglo al máximo solar de nueve cuerpos.
 
-| Archivo | Líneas físicas, incluidos comentarios y espacios en blanco |
+## Pruebas ejecutadas
+
+| Prueba | Resultado |
+|---|---|
+| Compilación gráfica y numérica en Windows, CMake + GCC UCRT64 | Correctas, sin errores de compilación |
+| Sistema ligero: 0,1 / 1 / 0,3 UMT a 0,7 / 1,5 / 3 UA; semilla 42 | 4 000 pasos de 3 600 s sin incidente |
+| Sistema masivo: tres cuerpos de 150 UMT a 0,5 / 0,53 / 0,56 UA; semilla 42 | Encuentro cercano entre ID 1 y 2; último estado válido en el paso 78 |
+| Misma semilla, masas y radios | `planetas.txt` idéntico byte a byte en dos ejecuciones de 243 pasos |
+| Entradas inválidas | Menú, masa estelar, cantidad, masas/radios y argumentos inválidos rechazados y, cuando corresponde, solicitados de nuevo |
+| Ventana SFML | Abre; Espacio pausa/reanuda; R crea una nueva ejecución con reinicio; N vuelve al menú; Esc cierra y registra el motivo |
+| Exportación | Cabecera CSV, finitud, rapidez, orden `(tiempo, ID)`, muestra inicial, cada 120 pasos y final, motivos en `ejecucion.txt` |
+| Física | Aceleraciones contrastadas con cálculo independiente; tangencia y rango de `e` inicial; posición y velocidad del primer paso verificadas con las ecuaciones de Verlet |
+| Perfil solar | Nueve cuerpos exportados; configuración identificada como Sistema Solar |
+| Memoria dinámica | `pruebas/memoria.cpp` compilada con MSVC Debug CRT: 2 a 5 planetas y perfil solar, sin bloques residuales |
+
+La comparación independiente de paso temporal parte del **mismo CSV inicial** para dos planetas ligeros durante 100 días. El ejecutable final conserva 3 600 s. El script de prueba reproduce exactamente su resultado con ese paso y calcula además 1 800 s y 900 s:
+
+| Comparación | Máxima diferencia de posición |
 |---|---:|
-| `main.cpp` | 955 |
-| `CMakeLists.txt` | 36 |
-| `pruebas/validar.py` | 203 |
-| `pruebas/memoria.cpp` | 52 |
+| 3 600 s frente a 1 800 s | 136 103 m |
+| 3 600 s frente a 900 s | 170 129 m |
+| 1 800 s frente a 900 s | 34 026 m |
 
-## Física
+El resultado de 1 800 s está más cerca del cálculo de referencia de 900 s para este caso. La comparación no demuestra exactitud absoluta frente a una efeméride real. Los scripts son `pruebas/validar.py`, `pruebas/comparar_pasos.py` y `pruebas/ventana.py`.
 
-| Comprobación ejecutada | Resultado |
-|---|---|
-| Finitud, dirección y componentes de la aceleración | Las aceleraciones iniciales y del primer paso coincidieron con un cálculo independiente en ambos modelos. En el simplificado, el producto escalar de la posición y la aceleración fue negativo para todos los planetas probados. |
-| Interacción entre planetas y Velocity Verlet | Ambos modelos partieron de las mismas masas, posiciones y velocidades, con aceleraciones distintas. Las posiciones y velocidades del primer paso coincidieron con las dos ecuaciones de Verlet para todos los cuerpos probados. |
-| Generación y semilla | Se verificaron masas y distancias fijas, velocidades iniciales tangenciales y diferencias de rapidez del 8 % al 12 % respecto a la circular en 16 semillas con 2 a 5 planetas. La prueba anterior exigía rapidez circular y fallaba con el cambio a órbitas no circulares. |
-| Influencia de Júpiter | Con semilla 42 y modelos completos de cuatro y cinco planetas, se comprobó que la diferencia de aceleración inicial de cada planeta interior coincide con la contribución newtoniana de Júpiter. Después de 365 días, la posición de Marte difirió en aproximadamente 546 080 km. |
-| Evolución orbital | Las semillas 3, 11 y 42 completaron 12 años simulados con cinco planetas. La mayor variación radial observada respecto al radio inicial fue del 60,112 %. En un caso adicional, con semilla 315, la simulación registró un encuentro entre Tierra y Marte y se detuvo en el último paso válido. |
+## Límites físicos y numéricos
 
-## Memoria
+**Inestabilidad física:** un sistema con planetas masivos y próximos puede intercambiar energía orbital mediante perturbaciones mutuas y producir encuentros o expulsiones aun con integración exacta. No se fuerza una órbita estable ni circular.
 
-La batería numérica con AddressSanitizer de MSVC terminó sin detectar accesos inválidos. La prueba de la CRT de depuración verificó el arreglo al reiniciar con 2 a 5 planetas y durante 12 años de simulación. La comparación del montón antes de crear el simulador y después de destruirlo dio un balance de cero bloques.
+**Error numérico:** un paso fijo de 3 600 s aproxima una trayectoria continua. Cerca de un encuentro, la aceleración cambia rápidamente y ese paso puede ser insuficiente. Velocity Verlet es de segundo orden, pero el umbral de encuentro conserva el último estado válido antes de una zona de fuerza muy grande. La comparación de pasos cuantifica sensibilidad en un escenario, no cubre todos los sistemas.
 
-## Archivos
+**Límites artificiales:** 0,06 UA con el Sol y 0,03 UA entre planetas son barreras de seguridad numérica, no radios físicos. El dominio de 15 UA manual y 60 UA solar elimina cuerpos del cálculo; una salida del dominio no equivale necesariamente a una órbita físicamente no ligada. El modelo también fija la estrella, proyecta el movimiento a 2D y omite otras fuerzas.
 
-Se verificó un CSV por ejecución con estados exclusivamente planetarios, orden estricto por tiempo e ID, valores finitos y masas constantes. Para 243 pasos se obtuvieron cuatro grupos de cinco filas en 0, 432 000, 864 000 y 874 800 s simulados. Las ejecuciones repetidas crearon carpetas distintas y produjeron CSV idénticos. Fue posible mover la carpeta tras el cierre.
+## Cantidad de líneas
 
-En tres pruebas controladas se colocó el planeta de ID 2 justo antes del límite radial, con velocidad de salida. La fila quedó intercalada entre las de los planetas 1 y 3 con estado `salida_del_dominio`, incluso cuando el evento coincidió con un registro periódico o con el cierre. Las muestras posteriores conservaron los ID 1 y 3. Los argumentos inválidos y una ruta que bloqueaba la creación de `resultados/` devolvieron un error. El [CSV de ejemplo](ejemplos/resultados/semilla_42_p5_completo_2/planetas.csv) se generó ejecutando la versión con SFML en modo numérico.
+Líneas físicas, incluidos comentarios y líneas en blanco, medidas al terminar la refactorización:
 
-## Ventana SFML
+| Archivo | Líneas |
+|---|---:|
+| `main.cpp` | 167 |
+| `fisica.cpp` | 429 |
+| `simulador.hpp` | 151 |
+| `visualizacion.cpp` | 382 |
+| `visualizacion.hpp` | 14 |
+| `CMakeLists.txt` | 37 |
+| **Total de estos archivos** | **1 180** |
 
-| Comprobación ejecutada | Resultado |
-|---|---|
-| Apertura, cuerpos y estelas | Se observaron el Sol, los cinco planetas diferenciados y sus estelas en la ejecución con semilla 42. |
-| Frecuencia de registro | Se midieron siete intervalos de escritura en tiempo real, entre 0,483 s y 0,516 s. Cada registro periódico avanzó exactamente 120 pasos de Verlet. |
-| Zoom | Con la simulación pausada en 490,92 días, E aumentó el tamaño de los cuerpos y las distancias en pantalla. Q restauró la escala previa. El CSV fue idéntico al de una ejecución numérica de 11 782 pasos. |
-| Cierre | **Esc** cerró la ventana y guardó el estado final. |
+La cantidad de líneas no se usó como criterio de corrección. `visualizacion.cpp` concentra más líneas porque SFML necesita gestionar cámara, eventos, texto, estelas y dibujo.
 
-## Reproducción de las pruebas
+## Asistencia de IA
 
-La batería numérica requiere Python 3 y usa la biblioteca estándar. Ejecuta estos comandos desde la carpeta del proyecto con la ruta de UCRT64 configurada según el README.
-
-```powershell
-python pruebas/validar.py build-e0/SimuladorGravitatorio.exe
-python pruebas/validar.py build-numerico/SimuladorGravitatorio.exe
-```
-
-Para repetir la prueba instrumentada con MSVC, usa un **x64 Native Tools Command Prompt** con AddressSanitizer instalado y una carpeta `build-numerico` existente.
-
-```bat
-cl /nologo /std:c++17 /utf-8 /EHsc /MTd /Zi /fsanitize=address /Fd:build-numerico\memoria-cl.pdb /Fo:build-numerico\memoria.obj /Fe:build-numerico\memoria.exe pruebas\memoria.cpp /link /PDB:build-numerico\memoria.pdb
-build-numerico\memoria.exe
-cl /nologo /std:c++17 /utf-8 /EHsc /MTd /Zi /fsanitize=address /Fd:build-numerico\simulador-asan-cl.pdb /Fo:build-numerico\simulador-asan.obj /Fe:build-numerico\simulador-asan.exe main.cpp /link /PDB:build-numerico\simulador-asan.pdb
-python pruebas\validar.py build-numerico\simulador-asan.exe
-```
-
-## Errores pendientes y límites
-
-El modelo es bidimensional, mantiene el Sol fijo y acerca a Júpiter de forma deliberada. Las fases y las velocidades elegidas por semilla pueden causar encuentros cercanos. Los retrasos de renderizado pueden aplazar una muestra en tiempo real y se conserva su paso exacto en tiempo simulado.
+La **sección gráfica fue desarrollada mediante IA**. También se usó asistencia de IA para refactorizar el motor, el menú, la exportación, las pruebas y la documentación. Los requisitos y prioridades físicas fueron especificados por el usuario; se verificaron los comportamientos descritos mediante compilación y ejecución. La atribución no sustituye la revisión y comprensión del equipo que presentará el proyecto.
