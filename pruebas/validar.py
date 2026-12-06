@@ -16,7 +16,7 @@ def ejecutar(exe, carpeta, planetas=None, pasos=1, entrada=None):
     if entrada is None:
         inicio = ["3", "42", str(pasos), "2"] if planetas is None else [
             "3", "42", str(pasos), "1", "1", str(len(planetas)),
-            *(f"{m} {r}" for m, r in planetas)]
+            *(valor for masa, radio in planetas for valor in (str(masa), str(radio)))]
         entrada = "\n".join(inicio) + "\n0\n"
     proceso = subprocess.run([str(exe)], input=entrada, cwd=carpeta,
                              text=True, capture_output=True, timeout=40)
@@ -36,7 +36,8 @@ def datos(ruta):
         filas = list(lector)
     assert filas
     claves = [(float(f["tiempo_s"]), int(f["id"])) for f in filas]
-    assert claves == sorted(set(claves))
+    assert len(claves) == len(set(claves))
+    assert [t for t, _ in claves] == sorted(t for t, _ in claves)
     for fila in filas:
         assert 1 <= int(fila["id"]) <= 9
         assert fila["estado"] in {"activo", "salida_del_dominio"}
@@ -110,11 +111,11 @@ def validar(exe):
         assert "planetas_iniciales=9" in bitacora.read_text()
         assert "masa_estelar_kg=" in bitacora.read_text()
 
-        invalida = "9\n3\n-1\n4294967296\n42\n-1\n1000001\n0\n1\n0.2\n1\n1\n6\n2\n151 1\n1 0.1\n1 1\n0 2\n0\n"
+        invalida = "9\n3\n-1\n4294967296\n42\n-1\n1000001\n0\n1\n0.2\n1\n1\n6\n2\n151\n1\n0.1\n1\n0\n2\n0\n"
         _, _, salida = ejecutar(exe, carpeta, pasos=0, entrada=invalida)
         assert salida.count("Ingrese un entero valido") >= 5
-        assert "Valor invalido" in salida and salida.count("Ingrese dos numeros") == 2
-        for contenido in ("3\n", "1\n", "1\n1\n2\n", "3\n42\n0\n1\n1\n2\n0 1\n"):
+        assert salida.count("Valor invalido") >= 3
+        for contenido in ("3\n", "1\n", "1\n1\n2\n", "3\n42\n0\n1\n1\n2\n0\n"):
             proceso = subprocess.run([str(exe)], input=contenido, cwd=carpeta,
                                      text=True, capture_output=True, timeout=5)
             assert proceso.returncode == 0

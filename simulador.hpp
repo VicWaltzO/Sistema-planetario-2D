@@ -21,8 +21,6 @@ struct Vector2D {
     double x = 0.0;
     double y = 0.0;
 };
-double modulo(Vector2D vector);
-double distanciaMinima(Vector2D inicio, Vector2D fin);
 
 struct PlanetaInicial {
     double masa = 0.0;       // kg
@@ -38,6 +36,15 @@ struct ConfiguracionSistema {
 };
 
 class CuerpoCeleste {
+private:
+    int id_ = 0;
+    std::string nombre_;
+    double masa_ = 0.0;
+    Vector2D posicion_;
+    Vector2D velocidad_;
+    Vector2D aceleracion_;
+    bool activo_ = false;
+
 public:
     CuerpoCeleste() = default;
     CuerpoCeleste(int id, double masa, Vector2D posicion, Vector2D velocidad,
@@ -52,15 +59,6 @@ public:
     void actualizarAceleracion(Vector2D aceleracion) { aceleracion_ = aceleracion; }
     void actualizarMovimiento(Vector2D posicion, Vector2D velocidad, Vector2D aceleracion);
     void desactivar() { activo_ = false; }
-
-private:
-    int id_ = 0;
-    std::string nombre_;
-    double masa_ = 0.0;
-    Vector2D posicion_;
-    Vector2D velocidad_;
-    Vector2D aceleracion_;
-    bool activo_ = false;
 };
 
 struct Encuentro {
@@ -71,6 +69,21 @@ struct Encuentro {
 };
 
 class Simulador {
+private:
+    void calcularAceleraciones(const Vector2D posiciones[], Vector2D aceleraciones[]) const;
+    void actualizarAceleraciones();
+    Encuentro detectarEncuentro(const Vector2D posiciones[]) const;
+    void retirarFueraDelDominio();
+    CuerpoCeleste* const planetas_;
+    CuerpoCeleste estrella_;
+    CuerpoCeleste salidas_[MAX_PLANETAS];
+    int cantidad_ = 0;
+    int cantidadSalidas_ = 0;
+    unsigned semilla_ = 0;
+    bool sistemaSolar_ = false;
+    long long pasos_ = 0;
+    Encuentro encuentro_;
+
 public:
     Simulador();
     ~Simulador();
@@ -88,25 +101,8 @@ public:
     long long pasos() const { return pasos_; }
     double tiempo() const { return pasos_ * PASO; }
     const Encuentro& encuentro() const { return encuentro_; }
-    bool errorNumerico() const { return errorNumerico_; }
-    bool detenido() const { return errorNumerico_ || encuentro_.detectado() || cantidad_ == 0; }
+    bool detenido() const { return encuentro_.detectado() || cantidad_ == 0; }
     std::string nombreCuerpo(int id) const;
-
-private:
-    void calcularAceleraciones(const Vector2D posiciones[], Vector2D aceleraciones[]) const;
-    void actualizarAceleraciones();
-    Encuentro detectarEncuentro(const Vector2D posiciones[]) const;
-    void retirarFueraDelDominio();
-    CuerpoCeleste* const planetas_;
-    CuerpoCeleste estrella_;
-    CuerpoCeleste salidas_[MAX_PLANETAS];
-    int cantidad_ = 0;
-    int cantidadSalidas_ = 0;
-    unsigned semilla_ = 0;
-    bool sistemaSolar_ = false;
-    long long pasos_ = 0;
-    Encuentro encuentro_;
-    bool errorNumerico_ = false;
 };
 
 struct Ejecucion {
@@ -114,9 +110,10 @@ struct Ejecucion {
     std::ofstream datos;
     std::ofstream bitacora;
     long long ultimoPaso = -1;
-    bool errorArchivo = false;
 };
 
+double modulo(Vector2D vector);
+double distanciaMinima(Vector2D inicio, Vector2D fin);
 bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion);
 void avanzarEjecucion(Ejecucion& ejecucion);
-bool finalizarEjecucion(Ejecucion& ejecucion, const std::string& motivo);
+void finalizarEjecucion(Ejecucion& ejecucion, const std::string& motivo);

@@ -152,7 +152,7 @@ def probar(exe):
                                        stdin=subprocess.PIPE, stdout=salida, stderr=subprocess.STDOUT,
                                        text=True)
             try:
-                proceso.stdin.write("1\n1\n2\n0.1 0.7\n1 1.5\n")
+                proceso.stdin.write("1\n1\n2\n0.1\n0.7\n1\n1.5\n")
                 proceso.stdin.flush()
                 hwnd = esperar_ventana(proceso)
                 tecla(hwnd, "s")

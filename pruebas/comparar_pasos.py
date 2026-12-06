@@ -58,7 +58,7 @@ def comparar(exe):
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = Path(temporal)
         proceso = subprocess.run([str(exe)],
-                                 cwd=carpeta, input="3\n42\n2400\n1\n1\n2\n0.1 0.7\n1 1.5\n0\n",
+                                 cwd=carpeta, input="3\n42\n2400\n1\n1\n2\n0.1\n0.7\n1\n1.5\n0\n",
                                  text=True, capture_output=True, timeout=40)
         assert proceso.returncode == 0, proceso.stdout + proceso.stderr
         ruta = carpeta / "planetas_1.txt"

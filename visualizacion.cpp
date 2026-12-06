@@ -167,9 +167,7 @@ void actualizarTexto(sf::Text& resumen, sf::Text masas[], sf::Text& aviso,
     }
 
     const Encuentro& encuentro = simulador.encuentro();
-    if (simulador.errorNumerico()) {
-        snprintf(linea, sizeof(linea), "%s", "Error numerico: ultimo estado valido conservado.");
-    } else if (encuentro.detectado()) {
+    if (encuentro.detectado()) {
         snprintf(linea, sizeof(linea), "Encuentro cercano: %s y %s.",
                  simulador.nombreCuerpo(encuentro.id1).c_str(), simulador.nombreCuerpo(encuentro.id2).c_str());
     } else if (simulador.detenido()) {
@@ -369,9 +367,9 @@ bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
             actualizarResumen = true;
         }
 
-        if (!pausado && !simulador.detenido() && !ejecucion.errorArchivo) {
+        if (!pausado && !simulador.detenido() && ejecucion.datos && ejecucion.bitacora) {
             for (int i = 0; i < maxPasosPorFotograma && acumulador >= 1.0 && !simulador.detenido()
-                 && !ejecucion.errorArchivo; ++i) {
+                 && ejecucion.datos && ejecucion.bitacora; ++i) {
                 const long long pasoAnterior = simulador.pasos();
                 avanzarEjecucion(ejecucion);
                 if (simulador.pasos() != pasoAnterior) ventana.muestrear(simulador);
@@ -379,7 +377,7 @@ bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
                 actualizarResumen = actualizarResumen || simulador.detenido() || simulador.cantidadSalidas() > 0;
             }
         }
-        if (ejecucion.errorArchivo) {
+        if (!ejecucion.datos || !ejecucion.bitacora) {
             finalizarEjecucion(ejecucion, "error_escritura");
             return true;
         }

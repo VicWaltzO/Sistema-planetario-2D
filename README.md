@@ -31,7 +31,7 @@ El ejecutable presenta este menú:
 0. Salir
 ```
 
-La opción 3 pide una semilla entera, una cantidad de pasos de 0 a 1 000 000 y el tipo de sistema (manual o Solar). Esa semilla permite repetir el experimento con el mismo compilador y biblioteca C. La opción manual pide masa estelar de 0,5 a 3 UMS y entre 2 y 5 planetas. Para cada planeta se escriben **masa UMT y distancia UA en una misma línea**: 0 a 150 UMT y 0,2 a 5 UA. Se usa punto decimal; masa cero representa una partícula de prueba. Las entradas completas se comprueban con `istringstream`, pues debe rechazarse texto sobrante como `1 2 extra`. El fin de entrada termina el menú sin repetir preguntas indefinidamente.
+La opción 3 pide una semilla entera, una cantidad de pasos de 0 a 1 000 000 y el tipo de sistema (manual o Solar). Esa semilla permite repetir el experimento con el mismo compilador y biblioteca C. La opción manual pide masa estelar de 0,5 a 3 UMS y entre 2 y 5 planetas. Para cada planeta se solicitan **masa UMT y distancia UA por separado**: 0 a 150 UMT y 0,2 a 5 UA. Se usa punto decimal; masa cero representa una partícula de prueba. Las entradas se leen con `cin`; una línea inválida se descarta y se vuelve a preguntar. El fin de entrada termina el menú.
 
 El perfil Solar incluye ocho planetas y Plutón. Sus estados iniciales 2D son heliocéntricos de JPL Horizons para la época `2026-12-03 00:00 TDB`; la exactitud astronómica de esa tabla no se ha vuelto a contrastar en esta simplificación.
 
@@ -48,13 +48,13 @@ r_nuevo = r + v·dt + ½·a·dt²
 v_nuevo = v + ½·(a + a_nueva)·dt
 ```
 
-Se calculan primero las posiciones nuevas de **todos** los planetas, luego todas las aceleraciones nuevas y por último sus velocidades. Antes de guardar el paso, `isfinite()` comprueba los tres resultados; si alguno es inválido, se detiene la integración y se conserva el último estado. En modo manual, `srand(semilla)` inicializa `rand()`. El ángulo inicial es aleatorio; la rapidez de referencia es `sqrt(G·M·(1 ± e)/r)`, con `e` entre 0,02 y 0,08 y signo aleatorio. La velocidad se dirige como `(-sen θ, cos θ)`, perpendicular al radio. Las perturbaciones posteriores pueden cambiar la excentricidad y producir encuentros.
+Se calculan primero las posiciones nuevas de **todos** los planetas, luego todas las aceleraciones nuevas y por último sus velocidades. En modo manual, `srand(semilla)` inicializa `rand()`. El ángulo inicial es aleatorio; la rapidez de referencia es `sqrt(G·M·(1 ± e)/r)`, con `e` entre 0,02 y 0,08 y signo aleatorio. La velocidad se dirige como `(-sen θ, cos θ)`, perpendicular al radio. Las perturbaciones posteriores pueden cambiar la excentricidad y producir encuentros.
 
 El programa detiene la integración si durante un paso la separación estimada baja de 0,06 UA con la estrella o 0,03 UA entre planetas. Conserva el último estado válido. Estos son umbrales numéricos de seguridad, no radios físicos. Elimina planetas que superan 15 UA en sistemas manuales o 60 UA en el perfil Solar. Una inestabilidad puede surgir de las interacciones físicas; el paso fijo añade error numérico, especialmente cerca de encuentros; los umbrales y el dominio también pueden detener artificialmente una corrida. El modelo es plano y no permite que la estrella retroceda.
 
 ## Archivos y pruebas
 
-Cada ejecución crea directamente en el directorio de trabajo un par nuevo `planetas_N.txt` y `ejecucion_N.txt`, comenzando en N=1. No sobrescribe pares previos. `planetas_N.txt` es CSV, ordenado por tiempo e ID, con masa, posición, velocidad, rapidez, aceleración y estado de cada planeta. Se registra el inicio, cada 120 pasos, una salida de dominio y el estado final. `ejecucion_N.txt` registra semilla, masa estelar, cantidad inicial, paso temporal, encuentros, salidas y motivo de fin. Distingue encuentro, salida de todos los cuerpos, error numérico, error de escritura, cierre voluntario y límite de pasos. Ambos se escriben con `ofstream` y `setprecision(10)`, comprobando apertura, escritura y cierre. Un error de archivo recuperable devuelve el programa al menú.
+Cada ejecución crea directamente en el directorio de trabajo un par nuevo `planetas_N.txt` y `ejecucion_N.txt`, comenzando en N=1. No sobrescribe pares previos. `planetas_N.txt` es CSV, ordenado por tiempo, con masa, posición, velocidad, rapidez, aceleración y estado de cada planeta. Se registra el inicio, cada 120 pasos, una salida de dominio y el estado final. `ejecucion_N.txt` registra semilla, masa estelar, cantidad inicial, paso temporal, encuentros, salidas y motivo de fin. Distingue encuentro, salida de todos los cuerpos, error de escritura, cierre voluntario y límite de pasos. Ambos se escriben con `ofstream` y `setprecision(10)`; se comprueba que puedan abrirse y escribirse. Un error de archivo devuelve el programa al menú.
 
 ```powershell
 python pruebas\validar.py build-numerico\SimuladorGravitatorio.exe
