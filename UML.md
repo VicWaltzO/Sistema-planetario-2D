@@ -1,8 +1,6 @@
-# UML de la versión final
+# UML del simulador consolidado
 
-En los diagramas `+` indica acceso público y `-` acceso privado. Los arreglos muestran su capacidad reservada; en el sistema manual solo se activan entre dos y cinco planetas. Las funciones libres, como `modulo`, `distanciaMinima`, `leerMenu` y `Visualizacion::ejecutar`, no aparecen como métodos porque no pertenecen a una clase.
-
-## Modelo físico y exportación
+`+` indica miembros públicos y `-` privados. Los tamaños de arreglos son su capacidad, no el número de planetas activos. La implementación académica está en `main.cpp`; sus declaraciones compartidas están en `simulador.hpp`.
 
 ```mermaid
 classDiagram
@@ -25,10 +23,17 @@ classDiagram
         +bool sistemaSolar
         +PlanetaInicial planetas[9]
     }
-    class Categoria {
-        <<enumeration>>
-        Estrella
-        Planeta
+    class CuerpoCeleste {
+        <<struct>>
+        +int id
+        +const char* nombre
+        +double masa
+        +Vector2D posicion
+        +Vector2D velocidad
+        +Vector2D aceleracion
+        +bool activo
+        +CuerpoCeleste()
+        +CuerpoCeleste(identificador, masaKg, pos, vel, nombreVisible)
     }
     class Encuentro {
         <<struct>>
@@ -36,30 +41,6 @@ classDiagram
         +int id2
         +double distancia
         +detectado() bool
-    }
-    class CuerpoCeleste {
-        -int id_
-        -const char* nombre_
-        -Categoria categoria_
-        -double masa_
-        -Vector2D posicion_
-        -Vector2D velocidad_
-        -Vector2D aceleracion_
-        -bool activo_
-        +CuerpoCeleste()
-        +CuerpoCeleste(id, categoria, masa, posicion, velocidad, nombre)
-        +id() int
-        +nombre() const char*
-        +categoria() Categoria
-        +masa() double
-        +posicion() Vector2D
-        +velocidad() Vector2D
-        +aceleracion() Vector2D
-        +activo() bool
-        +actualizarPosicion(posicion) void
-        +actualizarVelocidad(velocidad) void
-        +actualizarAceleracion(aceleracion) void
-        +desactivar() void
     }
     class Simulador {
         -CuerpoCeleste* const planetas_
@@ -73,90 +54,31 @@ classDiagram
         -Encuentro encuentro_
         +Simulador()
         +~Simulador()
-        +Simulador(copia) deleted
-        +operator=(copia) deleted
         +reiniciar(configuracion) void
         +avanzar() bool
         +estrella() const CuerpoCeleste&
-        +planeta(indice) const CuerpoCeleste&
-        +salida(indice) const CuerpoCeleste&
+        +planeta(i) const CuerpoCeleste&
+        +salida(i) const CuerpoCeleste&
         +cantidad() int
         +cantidadSalidas() int
         +semilla() unsigned
         +sistemaSolar() bool
-        +nombreCuerpo(id) const char*
         +pasos() long long
         +tiempo() double
         +encuentro() const Encuentro&
         +detenido() bool
+        +nombreCuerpo(id) const char*
         -calcularAceleraciones(posiciones, aceleraciones) void
         -actualizarAceleraciones() void
         -detectarEncuentro(posiciones) Encuentro
         -retirarFueraDelDominio() void
     }
-    class Exportacion {
-        -std::filesystem::path carpeta_
-        -std::fstream datos_
-        -std::fstream bitacora_
-        -long long ultimoPaso_
-        +iniciar(simulador) void
-        +guardarEstado(simulador) void
-        +registrarSalida(cuerpo, paso) void
-        +registrarEncuentro(simulador) void
-        +finalizar(simulador, motivo) void
-        -guardarCuerpo(cuerpo, paso) void
-    }
     class Ejecucion {
-        -Simulador simulador_
-        -Exportacion exportacion_
-        +iniciar(configuracion) void
-        +avanzar() bool
-        +finalizar(motivo) void
-        +simulador() const Simulador&
-    }
-    ConfiguracionSistema "1" *-- "9" PlanetaInicial : arreglo
-    CuerpoCeleste "1" *-- "3" Vector2D : estado
-    CuerpoCeleste --> Categoria : clasificacion
-    Simulador "1" *-- "1" CuerpoCeleste : estrella
-    Simulador "1" *-- "9" CuerpoCeleste : planetas dinamicos
-    Simulador "1" *-- "9" CuerpoCeleste : copias de salidas
-    Simulador "1" *-- "1" Encuentro : ultimo encuentro
-    Simulador ..> ConfiguracionSistema : reiniciar
-    Exportacion ..> Simulador : lee estado
-    Ejecucion "1" *-- "1" Simulador
-    Ejecucion "1" *-- "1" Exportacion
-```
-
-`Simulador` reserva nueve objetos `CuerpoCeleste` con `new[]` y los libera con `delete[]`. Su constructor de copia y operador de asignación están **eliminados** para impedir copias accidentales del puntero. Las masas y distancias de `ConfiguracionSistema` se almacenan en SI. `Exportacion` abre una carpeta nueva por ejecución, y `Ejecucion` decide cuándo escribir cada muestra y cada incidente.
-
-Las firmas con parámetros del modelo son:
-
-| Clase | Método | Tipos de parámetros |
-|---|---|---|
-| `CuerpoCeleste` | Constructor completo | `int, Categoria, double, Vector2D, Vector2D, const char*` |
-| `CuerpoCeleste` | `actualizarPosicion`, `actualizarVelocidad`, `actualizarAceleracion` | `Vector2D` cada uno |
-| `Simulador` | `reiniciar` | `const ConfiguracionSistema&` |
-| `Simulador` | `planeta`, `salida`, `nombreCuerpo` | `int` cada uno |
-| `Simulador` | `calcularAceleraciones` | `const Vector2D[]`, `Vector2D[]` |
-| `Simulador` | `detectarEncuentro` | `const Vector2D[]` |
-| `Exportacion` | `iniciar`, `guardarEstado`, `registrarEncuentro` | `const Simulador&` cada uno |
-| `Exportacion` | `registrarSalida` | `const CuerpoCeleste&`, `long long` |
-| `Exportacion` | `finalizar` | `const Simulador&`, `const char*` |
-| `Exportacion` | `guardarCuerpo` | `const CuerpoCeleste&`, `long long` |
-| `Ejecucion` | `iniciar`, `finalizar` | `const ConfiguracionSistema&`; `const char*`, respectivamente |
-
-Los métodos de consulta que devuelven el estado sin modificarlo se declaran `const` en el código.
-
-Dos estructuras auxiliares también forman parte de la implementación:
-
-```mermaid
-classDiagram
-    class Opciones {
         <<struct>>
-        +unsigned semilla
-        +unsigned pasos
-        +bool sinGraficos
-        +bool ayuda
+        +Simulador simulador
+        +std::fstream datos
+        +std::fstream bitacora
+        +long long ultimoPaso
     }
     class CuerpoSolar {
         <<struct>>
@@ -165,13 +87,28 @@ classDiagram
         +Vector2D posicionKm
         +Vector2D velocidadKmS
     }
-    class Vector2D
-    CuerpoSolar "1" *-- "2" Vector2D : posicion y velocidad
+    class Opciones {
+        <<struct>>
+        +unsigned semilla
+        +unsigned pasos
+        +bool sinGraficos
+        +bool ayuda
+    }
+    ConfiguracionSistema "1" *-- "9" PlanetaInicial : arreglo
+    CuerpoCeleste "1" *-- "3" Vector2D : estado
+    CuerpoSolar "1" *-- "2" Vector2D : datos iniciales
+    Simulador "1" *-- "1" CuerpoCeleste : estrella
+    Simulador "1" *-- "9" CuerpoCeleste : arreglo dinamico
+    Simulador "1" *-- "9" CuerpoCeleste : copias de salidas
+    Simulador "1" *-- "1" Encuentro
+    Ejecucion "1" *-- "1" Simulador
+    Simulador ..> ConfiguracionSistema : reiniciar
+    Simulador ..> CuerpoSolar : perfil solar
 ```
 
-`Opciones` se usa solo al leer argumentos en `main.cpp`. `CuerpoSolar` describe las nueve filas constantes del perfil solar dentro de `fisica.cpp`.
+`Simulador` reserva `planetas_` con `new[]` y lo libera con `delete[]`. Su copia y asignación están eliminadas para evitar duplicar el puntero. `CuerpoCeleste` deja sus datos visibles para que la estrella, la física, el CSV y la ventana lean el mismo estado sin una colección de getters y setters. `Ejecucion` agrupa los dos archivos abiertos y el simulador; es una estructura, no una clase de exportación. Las funciones libres `guardarEstado`, `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` escriben los resultados y coordinan el avance.
 
-## Ventana SFML
+## Visualización
 
 ```mermaid
 classDiagram
@@ -239,12 +176,4 @@ classDiagram
     Estela ..> Camara : proyecta puntos
 ```
 
-`Camara`, `Estela` y `Ventana` están definidos dentro de `visualizacion.cpp` y no modifican las ecuaciones físicas. `Visualizacion::ejecutar` es una función libre que contiene una `Ventana` y una `Ejecucion`; recibe las teclas de la ventana, coordina las pausas y ejecuta pasos de `Simulador` mediante `Ejecucion`.
-
-| Clase | Método | Tipos de parámetros |
-|---|---|---|
-| `Camara` | Constructor, `aPixeles`, `desplazar`, `zoom` | `bool`; `Vector2D`; `sf::Vector2i`; `float`, respectivamente |
-| `Estela` | `agregar`, `dibujar` | `Vector2D`; `sf::RenderWindow&`, `const Camara&`, `sf::Color` |
-| `Ventana` | Constructor, `procesarRaton` | `bool`; `const sf::Event&` |
-| `Ventana` | `reiniciar`, `muestrear` | `const Simulador&` cada uno |
-| `Ventana` | `dibujar` | `const Simulador&`, `bool`, `double`, `bool` |
+`Camara`, `Estela` y `Ventana` están definidos en `visualizacion.cpp`. La función libre `Visualizacion::ejecutar` contiene una `Ventana` y una `Ejecucion`; usa los eventos SFML para pausar, reiniciar, pedir otro sistema o salir. Solo las teclas 1 y 2 seleccionan las velocidades 1× y 100×.

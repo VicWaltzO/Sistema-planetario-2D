@@ -66,7 +66,7 @@ python pruebas\comparar_pasos.py build-numerico\SimuladorGravitatorio.exe
 python pruebas\ventana.py build-e0\SimuladorGravitatorio.exe
 ```
 
-La comparación de 1 800 s está en un script **separado**; el ejecutable final conserva 3 600 s. `main.cpp` contiene el menú, `simulador.hpp` y `fisica.cpp` contienen el modelo, `exportacion.hpp/.cpp` guardan los resultados y `visualizacion.hpp/.cpp` muestran la ventana. `Ejecucion`, declarada junto a la exportación, coordina cuándo se registra cada paso. Consulta [UML.md](UML.md) y [REPORTE.md](REPORTE.md) para la estructura, los resultados y las limitaciones.
+La comparación de 1 800 s está en un script **separado**; el ejecutable final conserva 3 600 s. El código del curso está en `main.cpp` y `simulador.hpp`: contienen las ecuaciones, la exportación, la lectura de datos y el menú. La estructura `Ejecucion` reúne el simulador y los archivos abiertos; funciones convencionales deciden cuándo guardar las muestras. `visualizacion.hpp/.cpp` contienen solo SFML. No se incluye ningún `.cpp` desde otro archivo. Consulta [UML.md](UML.md) y [REPORTE.md](REPORTE.md) para la estructura y las pruebas.
 
 ## Asistencia de IA
 

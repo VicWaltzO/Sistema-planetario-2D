@@ -1,8 +1,11 @@
 // Prueba separada para la CRT de depuración de MSVC en Windows.
 #include <crtdbg.h>
+#include <cstdlib>
 #include <iostream>
 
-#include "../fisica.cpp"
+#include "../simulador.hpp"
+
+using namespace std;
 
 bool probarArreglo() {
     Simulador simulador;
@@ -19,7 +22,7 @@ bool probarArreglo() {
             return false;
         }
         for (int i = 0; i < cantidad; ++i) {
-            if (simulador.planeta(i).id() != i + 1 || !simulador.planeta(i).activo()) {
+            if (simulador.planeta(i).id != i + 1 || !simulador.planeta(i).activo) {
                 return false;
             }
         }
@@ -28,12 +31,12 @@ bool probarArreglo() {
     configuracion.sistemaSolar = true;
     simulador.reiniciar(configuracion);
     for (int paso = 0; paso < 243; ++paso) {
-        if (!simulador.avanzar() || simulador.cantidad() != CANTIDAD_SOLAR) {
+        if (!simulador.avanzar() || simulador.cantidad() != MAX_PLANETAS) {
             return false;
         }
     }
     for (int i = 0; i < simulador.cantidad(); ++i) {
-        if (simulador.planeta(i).id() != i + 1 || !simulador.planeta(i).activo()) {
+        if (simulador.planeta(i).id != i + 1 || !simulador.planeta(i).activo) {
             return false;
         }
     }
