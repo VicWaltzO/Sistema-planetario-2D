@@ -29,6 +29,10 @@ def comparar(anterior, actual):
                                      input=f"3\n42\n{pasos}\n" + entrada_anterior + "0\n",
                                      cwd=viejo, text=True, capture_output=True, timeout=40)
             if not (viejo / "planetas_1.txt").exists():
+                proceso = subprocess.run([str(anterior)],
+                                         input=f"3\n42\n{pasos}\n" + entrada_actual + "0\n",
+                                         cwd=viejo, text=True, capture_output=True, timeout=40)
+            if not (viejo / "planetas_1.txt").exists():
                 proceso = subprocess.run([str(anterior), "--sin-graficos", "--semilla", "42", "--pasos", str(pasos)],
                                          input=entrada_anterior, cwd=viejo, text=True, capture_output=True, timeout=40)
             assert proceso.returncode == 0, proceso.stdout + proceso.stderr

@@ -24,31 +24,63 @@ double modulo(Vector2D v) { return sqrt(v.x * v.x + v.y * v.y); }
 
 // Calcula la menor separacion entre dos cuerpos durante un paso linealizado.
 double distanciaMinima(Vector2D inicio, Vector2D fin) {
-    const double dx = fin.x - inicio.x;
-    const double dy = fin.y - inicio.y;
-    const double longitud2 = dx * dx + dy * dy;
+    double dx = fin.x - inicio.x;
+    double dy = fin.y - inicio.y;
+    double longitud2 = dx * dx + dy * dy;
     double fraccion = 0.0;
     if (longitud2 > 0.0) fraccion = -(inicio.x * dx + inicio.y * dy) / longitud2;
     if (fraccion < 0.0) fraccion = 0.0;
     if (fraccion > 1.0) fraccion = 1.0;
-    const double x = inicio.x + fraccion * dx;
-    const double y = inicio.y + fraccion * dy;
+    double x = inicio.x + fraccion * dx;
+    double y = inicio.y + fraccion * dy;
     return sqrt(x * x + y * y);
 }
 
-CuerpoCeleste::CuerpoCeleste(int identificador, double masaKg, Vector2D pos,
-                             Vector2D vel, const string& nombreVisible)
-    : id_(identificador), nombre_(nombreVisible.empty() ? NOMBRES[identificador] : nombreVisible),
-      masa_(masaKg), posicion_(pos), velocidad_(vel), activo_(true) {}
-
-void CuerpoCeleste::actualizarMovimiento(Vector2D pos, Vector2D vel, Vector2D acc) {
-    posicion_ = pos;
-    velocidad_ = vel;
-    aceleracion_ = acc;
+CuerpoCeleste::CuerpoCeleste() {
+    id = 0;
+    nombre = "";
+    masa = 0.0;
+    posicion = {0.0, 0.0};
+    velocidad = {0.0, 0.0};
+    aceleracion = {0.0, 0.0};
+    activo = false;
 }
 
-Simulador::Simulador() : planetas_(new CuerpoCeleste[MAX_PLANETAS]) {}
-Simulador::~Simulador() { delete[] planetas_; }
+CuerpoCeleste::CuerpoCeleste(int id, double masa, Vector2D posicion,
+                             Vector2D velocidad, const string& nombre) {
+    this->id = id;
+    if (nombre.empty()) {
+        this->nombre = NOMBRES[id];
+    } else {
+        this->nombre = nombre;
+    }
+    this->masa = masa;
+    this->posicion = posicion;
+    this->velocidad = velocidad;
+    this->aceleracion = {0.0, 0.0};
+    this->activo = true;
+}
+
+void CuerpoCeleste::actualizarMovimiento(Vector2D posicion, Vector2D velocidad,
+                                          Vector2D aceleracion) {
+    this->posicion = posicion;
+    this->velocidad = velocidad;
+    this->aceleracion = aceleracion;
+}
+
+Simulador::Simulador() {
+    planetas = new CuerpoCeleste[MAX_PLANETAS];
+    cantidad = 0;
+    cantidadSalidas = 0;
+    semilla = 0;
+    sistemaSolar = false;
+    pasos = 0;
+    encuentro = {};
+}
+
+Simulador::~Simulador() {
+    delete[] planetas;
+}
 
 struct CuerpoSolar {
     string nombre;
@@ -73,19 +105,19 @@ const CuerpoSolar CUERPOS_SOLARES[] = {
 const int CANTIDAD_SOLAR = 9;
 
 // rand() se reinicia con la semilla en cada reinicio para repetir el sistema.
-double aleatorio01() { return static_cast<double>(rand()) / RAND_MAX; }
+double aleatorio01() { return double(rand()) / RAND_MAX; }
 
 bool posicionesIniciales(const ConfiguracionSistema& configuracion,
                          double angulos[], Vector2D posiciones[]) {
     for (int intento = 0; intento < 1000; ++intento) {
         bool separados = true;
         for (int i = 0; i < configuracion.cantidad; ++i) {
-            const double radio = configuracion.planetas[i].distancia;
+            double radio = configuracion.planetas[i].distancia;
             angulos[i] = 2.0 * PI * aleatorio01();
             posiciones[i] = {radio * cos(angulos[i]), radio * sin(angulos[i])};
             for (int j = 0; j < i; ++j) {
-                const double dx = posiciones[i].x - posiciones[j].x;
-                const double dy = posiciones[i].y - posiciones[j].y;
+                double dx = posiciones[i].x - posiciones[j].x;
+                double dy = posiciones[i].y - posiciones[j].y;
                 if (dx * dx + dy * dy < LIMITE_PLANETAS * LIMITE_PLANETAS) {
                     separados = false;
                 }
@@ -108,19 +140,19 @@ bool Simulador::reiniciar(const ConfiguracionSistema& configuracion) {
         return false;
     }
 
-    semilla_ = configuracion.semilla;
-    sistemaSolar_ = configuracion.sistemaSolar;
-    cantidad_ = configuracion.cantidad;
-    cantidadSalidas_ = 0;
-    pasos_ = 0;
-    encuentro_ = {};
-    estrella_ = CuerpoCeleste(0, configuracion.masaEstrella, {}, {});
+    semilla = configuracion.semilla;
+    sistemaSolar = configuracion.sistemaSolar;
+    cantidad = configuracion.cantidad;
+    cantidadSalidas = 0;
+    pasos = 0;
+    encuentro = {};
+    estrella = CuerpoCeleste(0, configuracion.masaEstrella, {}, {});
 
-    if (sistemaSolar_) {
-        cantidad_ = CANTIDAD_SOLAR;
-        for (int i = 0; i < cantidad_; ++i) {
+    if (sistemaSolar) {
+        cantidad = CANTIDAD_SOLAR;
+        for (int i = 0; i < cantidad; ++i) {
             const CuerpoSolar& cuerpo = CUERPOS_SOLARES[i];
-            planetas_[i] = CuerpoCeleste(i + 1, cuerpo.masaUMT * MASA_TIERRA,
+            planetas[i] = CuerpoCeleste(i + 1, cuerpo.masaUMT * MASA_TIERRA,
                                        {cuerpo.posicionKm.x * 1000.0, cuerpo.posicionKm.y * 1000.0},
                                        {cuerpo.velocidadKmS.x * 1000.0, cuerpo.velocidadKmS.y * 1000.0},
                                        cuerpo.nombre);
@@ -130,38 +162,43 @@ bool Simulador::reiniciar(const ConfiguracionSistema& configuracion) {
     }
 
     // La rapidez inicial es kepleriana; la evolucion posterior incluye perturbaciones mutuas.
-    for (int i = 0; i < cantidad_; ++i) {
+    for (int i = 0; i < cantidad; ++i) {
         const PlanetaInicial& planeta = configuracion.planetas[i];
-        const double radio = planeta.distancia;
-        const double angulo = angulos[i];
-        const double excentricidad = 0.02 + 0.06 * aleatorio01();
-        const double signo = rand() % 2 == 0 ? -1.0 : 1.0;
-        const double rapidez = sqrt(G * estrella_.masa() * (1.0 + signo * excentricidad) / radio);
-        const Vector2D velocidad = {-sin(angulo) * rapidez, cos(angulo) * rapidez};
-        planetas_[i] = CuerpoCeleste(i + 1, planeta.masa, posiciones[i], velocidad);
+        double radio = planeta.distancia;
+        double angulo = angulos[i];
+        double excentricidad = 0.02 + 0.06 * aleatorio01();
+        double signo;
+        if (rand() % 2 == 0) {
+            signo = -1.0;
+        } else {
+            signo = 1.0;
+        }
+        double rapidez = sqrt(G * estrella.obtenerMasa() * (1.0 + signo * excentricidad) / radio);
+        Vector2D velocidad = {-sin(angulo) * rapidez, cos(angulo) * rapidez};
+        planetas[i] = CuerpoCeleste(i + 1, planeta.masa, posiciones[i], velocidad);
     }
     actualizarAceleraciones();
     return true;
 }
 
 void Simulador::calcularAceleraciones(const Vector2D posiciones[], Vector2D aceleraciones[]) const {
-    for (int i = 0; i < cantidad_; ++i) {
-        const double x = posiciones[i].x;
-        const double y = posiciones[i].y;
-        const double distancia2 = x * x + y * y;
-        const double factor = -G * estrella_.masa() / (distancia2 * sqrt(distancia2));
+    for (int i = 0; i < cantidad; ++i) {
+        double x = posiciones[i].x;
+        double y = posiciones[i].y;
+        double distancia2 = x * x + y * y;
+        double factor = -G * estrella.obtenerMasa() / (distancia2 * sqrt(distancia2));
         aceleraciones[i] = {factor * x, factor * y};
     }
-    for (int i = 0; i < cantidad_; ++i) {
-        for (int j = i + 1; j < cantidad_; ++j) {
-            const double dx = posiciones[j].x - posiciones[i].x;
-            const double dy = posiciones[j].y - posiciones[i].y;
-            const double distancia2 = dx * dx + dy * dy;
-            const double factor = G / (distancia2 * sqrt(distancia2));
-            aceleraciones[i].x += factor * planetas_[j].masa() * dx;
-            aceleraciones[i].y += factor * planetas_[j].masa() * dy;
-            aceleraciones[j].x -= factor * planetas_[i].masa() * dx;
-            aceleraciones[j].y -= factor * planetas_[i].masa() * dy;
+    for (int i = 0; i < cantidad; ++i) {
+        for (int j = i + 1; j < cantidad; ++j) {
+            double dx = posiciones[j].x - posiciones[i].x;
+            double dy = posiciones[j].y - posiciones[i].y;
+            double distancia2 = dx * dx + dy * dy;
+            double factor = G / (distancia2 * sqrt(distancia2));
+            aceleraciones[i].x += factor * planetas[j].obtenerMasa() * dx;
+            aceleraciones[i].y += factor * planetas[j].obtenerMasa() * dy;
+            aceleraciones[j].x -= factor * planetas[i].obtenerMasa() * dx;
+            aceleraciones[j].y -= factor * planetas[i].obtenerMasa() * dy;
         }
     }
 }
@@ -169,67 +206,67 @@ void Simulador::calcularAceleraciones(const Vector2D posiciones[], Vector2D acel
 void Simulador::actualizarAceleraciones() {
     Vector2D posiciones[MAX_PLANETAS];
     Vector2D aceleraciones[MAX_PLANETAS];
-    for (int i = 0; i < cantidad_; ++i) {
-        posiciones[i] = planetas_[i].posicion();
+    for (int i = 0; i < cantidad; ++i) {
+        posiciones[i] = planetas[i].obtenerPosicion();
     }
     calcularAceleraciones(posiciones, aceleraciones);
-    for (int i = 0; i < cantidad_; ++i) {
-        planetas_[i].actualizarAceleracion(aceleraciones[i]);
+    for (int i = 0; i < cantidad; ++i) {
+        planetas[i].actualizarAceleracion(aceleraciones[i]);
     }
 }
 
 bool Simulador::avanzar() {
-    cantidadSalidas_ = 0;
-    if (detenido()) {
+    cantidadSalidas = 0;
+    if (estaDetenido()) {
         return false;
     }
 
     // Primero se obtienen todas las posiciones nuevas.
     Vector2D nuevasPosiciones[MAX_PLANETAS];
     Vector2D nuevasAceleraciones[MAX_PLANETAS];
-    for (int i = 0; i < cantidad_; ++i) {
-        const CuerpoCeleste& cuerpo = planetas_[i];
-        nuevasPosiciones[i].x = cuerpo.posicion().x + cuerpo.velocidad().x * PASO
-                               + 0.5 * cuerpo.aceleracion().x * PASO * PASO;
-        nuevasPosiciones[i].y = cuerpo.posicion().y + cuerpo.velocidad().y * PASO
-                               + 0.5 * cuerpo.aceleracion().y * PASO * PASO;
+    for (int i = 0; i < cantidad; ++i) {
+        CuerpoCeleste& cuerpo = planetas[i];
+        nuevasPosiciones[i].x = cuerpo.obtenerPosicion().x + cuerpo.obtenerVelocidad().x * PASO
+                               + 0.5 * cuerpo.obtenerAceleracion().x * PASO * PASO;
+        nuevasPosiciones[i].y = cuerpo.obtenerPosicion().y + cuerpo.obtenerVelocidad().y * PASO
+                               + 0.5 * cuerpo.obtenerAceleracion().y * PASO * PASO;
     }
     // Se conserva el último estado válido si el nuevo paso cruza un umbral.
-    encuentro_ = detectarEncuentro(nuevasPosiciones);
-    if (encuentro_.detectado()) {
+    encuentro = detectarEncuentro(nuevasPosiciones);
+    if (encuentro.detectado()) {
         return false;
     }
 
     // Las aceleraciones nuevas usan simultaneamente esas posiciones.
     calcularAceleraciones(nuevasPosiciones, nuevasAceleraciones);
-    for (int i = 0; i < cantidad_; ++i) {
-        CuerpoCeleste& cuerpo = planetas_[i];
-        const Vector2D velocidad = {
-            cuerpo.velocidad().x + 0.5 * (cuerpo.aceleracion().x + nuevasAceleraciones[i].x) * PASO,
-            cuerpo.velocidad().y + 0.5 * (cuerpo.aceleracion().y + nuevasAceleraciones[i].y) * PASO
+    for (int i = 0; i < cantidad; ++i) {
+        CuerpoCeleste& cuerpo = planetas[i];
+        Vector2D velocidad = {
+            cuerpo.obtenerVelocidad().x + 0.5 * (cuerpo.obtenerAceleracion().x + nuevasAceleraciones[i].x) * PASO,
+            cuerpo.obtenerVelocidad().y + 0.5 * (cuerpo.obtenerAceleracion().y + nuevasAceleraciones[i].y) * PASO
         };
         cuerpo.actualizarMovimiento(nuevasPosiciones[i], velocidad, nuevasAceleraciones[i]);
     }
-    ++pasos_;
+    ++pasos;
     retirarFueraDelDominio();
     return true;
 }
 
 Encuentro Simulador::detectarEncuentro(const Vector2D posiciones[]) const {
-    for (int i = 0; i < cantidad_; ++i) {
-        const Vector2D p = planetas_[i].posicion();
-        const Vector2D fin = posiciones[i];
-        const double distanciaSol = distanciaMinima(p, fin);
+    for (int i = 0; i < cantidad; ++i) {
+        Vector2D p = planetas[i].obtenerPosicion();
+        Vector2D fin = posiciones[i];
+        double distanciaSol = distanciaMinima(p, fin);
         if (distanciaSol < LIMITE_ESTRELLA) {
-            return {planetas_[i].id(), estrella_.id(), distanciaSol};
+            return {planetas[i].obtenerId(), estrella.obtenerId(), distanciaSol};
         }
-        for (int j = i + 1; j < cantidad_; ++j) {
-            const Vector2D otro = planetas_[j].posicion();
-            const Vector2D inicioRelativo = {p.x - otro.x, p.y - otro.y};
-            const Vector2D finRelativo = {fin.x - posiciones[j].x, fin.y - posiciones[j].y};
-            const double distancia = distanciaMinima(inicioRelativo, finRelativo);
+        for (int j = i + 1; j < cantidad; ++j) {
+            Vector2D otro = planetas[j].obtenerPosicion();
+            Vector2D inicioRelativo = {p.x - otro.x, p.y - otro.y};
+            Vector2D finRelativo = {fin.x - posiciones[j].x, fin.y - posiciones[j].y};
+            double distancia = distanciaMinima(inicioRelativo, finRelativo);
             if (distancia < LIMITE_PLANETAS) {
-                return {planetas_[i].id(), planetas_[j].id(), distancia};
+                return {planetas[i].obtenerId(), planetas[j].obtenerId(), distancia};
             }
         }
     }
@@ -237,27 +274,32 @@ Encuentro Simulador::detectarEncuentro(const Vector2D posiciones[]) const {
 }
 
 void Simulador::retirarFueraDelDominio() {
-    const double limite = sistemaSolar_ ? LIMITE_DOMINIO_SOLAR : LIMITE_DOMINIO;
+    double limite;
+    if (sistemaSolar) {
+        limite = LIMITE_DOMINIO_SOLAR;
+    } else {
+        limite = LIMITE_DOMINIO;
+    }
     int activos = 0;
     // Conservamos una copia de cada planeta que cruza el dominio para exportarla.
-    for (int i = 0; i < cantidad_; ++i) {
-        if (modulo(planetas_[i].posicion()) > limite) {
-            planetas_[i].desactivar();
-            salidas_[cantidadSalidas_++] = planetas_[i];
+    for (int i = 0; i < cantidad; ++i) {
+        if (modulo(planetas[i].obtenerPosicion()) > limite) {
+            planetas[i].desactivar();
+            salidas[cantidadSalidas++] = planetas[i];
         } else {
-            planetas_[activos++] = planetas_[i];
+            planetas[activos++] = planetas[i];
         }
     }
-    cantidad_ = activos;
-    if (cantidadSalidas_ > 0 && cantidad_ > 0) {
+    cantidad = activos;
+    if (cantidadSalidas > 0 && cantidad > 0) {
         // El siguiente paso comienza con la gravedad del conjunto aún activo.
         actualizarAceleraciones();
     }
 }
 
 string Simulador::nombreCuerpo(int id) const {
-    for (int i = 0; i < cantidad_; ++i) {
-        if (planetas_[i].id() == id) return planetas_[i].nombre();
+    for (int i = 0; i < cantidad; ++i) {
+        if (planetas[i].obtenerId() == id) return planetas[i].obtenerNombre();
     }
     return NOMBRES[id];
 }
@@ -265,24 +307,28 @@ string Simulador::nombreCuerpo(int id) const {
 const int PASOS_ENTRE_REGISTROS = 120;
 
 void guardarEstado(Ejecucion& ejecucion) {
-    const Simulador& simulador = ejecucion.simulador;
-    if (ejecucion.ultimoPaso == simulador.pasos()) return;
+    Simulador& simulador = ejecucion.simulador;
+    if (ejecucion.ultimoPaso == simulador.obtenerPasos()) return;
 
     // Guardamos los planetas activos y los que salieron durante este paso.
-    for (int i = 0; i < simulador.cantidad() + simulador.cantidadSalidas(); ++i) {
+    for (int i = 0; i < simulador.obtenerCantidad() + simulador.obtenerCantidadSalidas(); ++i) {
         const CuerpoCeleste* cuerpo;
-        if (i < simulador.cantidad()) cuerpo = &simulador.planeta(i);
-        else cuerpo = &simulador.salida(i - simulador.cantidad());
-        const Vector2D p = cuerpo->posicion();
-        const Vector2D v = cuerpo->velocidad();
-        const Vector2D a = cuerpo->aceleracion();
-        ejecucion.datos << simulador.tiempo() << ',' << cuerpo->id() << ',' << cuerpo->masa() << ','
+        if (i < simulador.obtenerCantidad()) cuerpo = &simulador.obtenerPlaneta(i);
+        else cuerpo = &simulador.obtenerSalida(i - simulador.obtenerCantidad());
+        Vector2D p = cuerpo->obtenerPosicion();
+        Vector2D v = cuerpo->obtenerVelocidad();
+        Vector2D a = cuerpo->obtenerAceleracion();
+        ejecucion.datos << simulador.obtenerTiempo() << ',' << cuerpo->obtenerId() << ',' << cuerpo->obtenerMasa() << ','
                         << p.x << ',' << p.y << ',' << v.x << ',' << v.y << ','
-                        << modulo(v) << ',' << a.x << ',' << a.y << ','
-                        << (cuerpo->activo() ? "activo" : "salida_del_dominio") << '\n';
+                        << modulo(v) << ',' << a.x << ',' << a.y << ',';
+        if (cuerpo->estaActivo()) {
+            ejecucion.datos << "activo\n";
+        } else {
+            ejecucion.datos << "salida_del_dominio\n";
+        }
     }
     ejecucion.datos.flush();
-    if (ejecucion.datos) ejecucion.ultimoPaso = simulador.pasos();
+    if (ejecucion.datos) ejecucion.ultimoPaso = simulador.obtenerPasos();
 }
 
 bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion) {
@@ -306,11 +352,11 @@ bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configur
     ejecucion.datos << scientific << setprecision(10);
     ejecucion.bitacora << scientific << setprecision(10);
     ejecucion.ultimoPaso = -1;
-    const Simulador& simulador = ejecucion.simulador;
+    Simulador& simulador = ejecucion.simulador;
     ejecucion.datos << "tiempo_s,id,masa_kg,x_m,y_m,vx_m_s,vy_m_s,rapidez_m_s,ax_m_s2,ay_m_s2,estado\n";
-    ejecucion.bitacora << "semilla=" << simulador.semilla()
-                       << "\nmasa_estelar_kg=" << simulador.estrella().masa()
-                       << "\nplanetas_iniciales=" << simulador.cantidad()
+    ejecucion.bitacora << "semilla=" << simulador.obtenerSemilla()
+                       << "\nmasa_estelar_kg=" << simulador.obtenerEstrella().obtenerMasa()
+                       << "\nplanetas_iniciales=" << simulador.obtenerCantidad()
                        << "\npaso_s=" << PASO << '\n';
     guardarEstado(ejecucion);
     if (!ejecucion.bitacora || !ejecucion.datos) {
@@ -323,36 +369,36 @@ bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configur
 
 void avanzarEjecucion(Ejecucion& ejecucion) {
     Simulador& simulador = ejecucion.simulador;
-    if (simulador.detenido() || !ejecucion.datos || !ejecucion.bitacora) return;
+    if (simulador.estaDetenido() || !ejecucion.datos || !ejecucion.bitacora) return;
     if (!simulador.avanzar()) {
-        const Encuentro& encuentro = simulador.encuentro();
-        ejecucion.bitacora << "evento=encuentro_cercano ultimo_tiempo_valido_s=" << simulador.tiempo()
+        const Encuentro& encuentro = simulador.obtenerEncuentro();
+        ejecucion.bitacora << "evento=encuentro_cercano ultimo_tiempo_valido_s=" << simulador.obtenerTiempo()
                            << " id_1=" << encuentro.id1 << " id_2=" << encuentro.id2
                            << " distancia_minima_estimada_m=" << encuentro.distancia << '\n';
         cout << "Encuentro cercano: " << simulador.nombreCuerpo(encuentro.id1) << " y "
              << simulador.nombreCuerpo(encuentro.id2) << ".\n";
     } else {
-        for (int i = 0; i < simulador.cantidadSalidas(); ++i) {
-            const CuerpoCeleste& cuerpo = simulador.salida(i);
-            ejecucion.bitacora << "evento=salida_del_dominio tiempo_s=" << simulador.tiempo()
-                               << " id=" << cuerpo.id() << " distancia_m=" << modulo(cuerpo.posicion()) << '\n';
+        for (int i = 0; i < simulador.obtenerCantidadSalidas(); ++i) {
+            const CuerpoCeleste& cuerpo = simulador.obtenerSalida(i);
+            ejecucion.bitacora << "evento=salida_del_dominio tiempo_s=" << simulador.obtenerTiempo()
+                               << " id=" << cuerpo.obtenerId() << " distancia_m=" << modulo(cuerpo.obtenerPosicion()) << '\n';
         }
-        if (simulador.pasos() % PASOS_ENTRE_REGISTROS == 0 || simulador.cantidadSalidas() > 0
-            || simulador.detenido()) guardarEstado(ejecucion);
+        if (simulador.obtenerPasos() % PASOS_ENTRE_REGISTROS == 0 || simulador.obtenerCantidadSalidas() > 0
+            || simulador.estaDetenido()) guardarEstado(ejecucion);
     }
 }
 
 void finalizarEjecucion(Ejecucion& ejecucion, const string& motivoSolicitado) {
     guardarEstado(ejecucion);
-    const Simulador& simulador = ejecucion.simulador;
+    Simulador& simulador = ejecucion.simulador;
     string motivo = motivoSolicitado;
     if (!ejecucion.datos || !ejecucion.bitacora) motivo = "error_escritura";
-    else if (simulador.encuentro().detectado()) motivo = "encuentro_cercano";
-    else if (simulador.cantidad() == 0) motivo = "salida_del_dominio";
-    ejecucion.bitacora << "fin=" << motivo << " tiempo_s=" << simulador.tiempo() << '\n';
+    else if (simulador.obtenerEncuentro().detectado()) motivo = "encuentro_cercano";
+    else if (simulador.obtenerCantidad() == 0) motivo = "salida_del_dominio";
+    ejecucion.bitacora << "fin=" << motivo << " tiempo_s=" << simulador.obtenerTiempo() << '\n';
     ejecucion.datos.close();
     ejecucion.bitacora.close();
-    cout << "Fin: " << motivo << ". Pasos completados: " << simulador.pasos() << '\n';
+    cout << "Fin: " << motivo << ". Pasos completados: " << simulador.obtenerPasos() << '\n';
     if (!ejecucion.datos || !ejecucion.bitacora) cerr << "No se pudieron guardar todos los resultados.\n";
 }
 
@@ -360,13 +406,14 @@ bool leerEntero(const string& pregunta, unsigned minimo, unsigned maximo, unsign
     while (true) {
         cout << pregunta;
         long long numero;
-        const bool valido = (cin >> numero) && numero >= minimo && numero <= maximo;
-        if (!valido && cin.eof()) return false;
+        cin >> numero;
+        bool fallo = cin.fail();
+        if (fallo && cin.eof()) return false;
         cin.clear();
         string resto;
         getline(cin, resto);
-        if (valido) {
-            valor = static_cast<unsigned>(numero);
+        if (!fallo && numero >= minimo && numero <= maximo) {
+            valor = (unsigned) numero;
             return true;
         }
         cout << "Ingrese un entero valido.\n";
@@ -377,12 +424,13 @@ bool leerNumero(const string& pregunta, double minimo, double maximo, double& va
     while (true) {
         cout << pregunta;
         double numero;
-        const bool valido = (cin >> numero) && isfinite(numero) && numero >= minimo && numero <= maximo;
-        if (!valido && cin.eof()) return false;
+        cin >> numero;
+        bool fallo = cin.fail();
+        if (fallo && cin.eof()) return false;
         cin.clear();
         string resto;
         getline(cin, resto);
-        if (valido) {
+        if (!fallo && isfinite(numero) && numero >= minimo && numero <= maximo) {
             valor = numero;
             return true;
         }
@@ -396,10 +444,10 @@ bool configurarPlanetas(ConfiguracionSistema& configuracion) {
     configuracion.masaEstrella = masaEstelar * MASA_SOL;
     unsigned cantidad;
     if (!leerEntero("Cantidad de planetas (2 a 5): ", 2, 5, cantidad)) return false;
-    configuracion.cantidad = static_cast<int>(cantidad);
+    configuracion.cantidad = (int) cantidad;
     for (int i = 0; i < configuracion.cantidad; ++i) {
         double masa, radio;
-        const string numero = to_string(i + 1);
+        string numero = to_string(i + 1);
         if (!leerNumero("Masa del planeta " + numero + " (UMT, 0 a 150): ", 0, 150, masa)
             || !leerNumero("Distancia del planeta " + numero + " (UA, 0.2 a 5): ", 0.2, 5, radio)) return false;
         configuracion.planetas[i] = {masa * MASA_TIERRA, radio * UA};
@@ -410,7 +458,7 @@ bool configurarPlanetas(ConfiguracionSistema& configuracion) {
 void ejecutarSinGraficos(const ConfiguracionSistema& configuracion, unsigned limitePasos) {
     Ejecucion ejecucion;
     if (!iniciarEjecucion(ejecucion, configuracion)) return;
-    for (unsigned i = 0; i < limitePasos && !ejecucion.simulador.detenido()
+    for (unsigned i = 0; i < limitePasos && !ejecucion.simulador.estaDetenido()
          && ejecucion.datos && ejecucion.bitacora; ++i) {
         avanzarEjecucion(ejecucion);
     }
@@ -419,25 +467,34 @@ void ejecutarSinGraficos(const ConfiguracionSistema& configuracion, unsigned lim
 
 #ifndef SIMULADOR_SIN_MAIN
 int main() {
-    while (true) {
+    unsigned opcion = 0;
+    do {
         cout << "\n1. Configurar sistema planetario\n"
                 "2. Simular el Sistema Solar\n"
                 "3. Experimento numerico sin graficos\n"
                 "0. Salir\n";
-        unsigned opcion;
-        if (!leerEntero("Opcion: ", 0, 3, opcion) || opcion == 0) return EXIT_SUCCESS;
+        if (!leerEntero("Opcion: ", 0, 3, opcion)) return 0;
+        if (opcion == 0) break;
 
         ConfiguracionSistema configuracion;
-        configuracion.semilla = static_cast<unsigned>(time(nullptr));
+        configuracion.semilla = (unsigned) time(nullptr);
         unsigned pasos = 0;
-        unsigned perfil = opcion;
-        if (opcion == 3) {
-            if (!leerEntero("Semilla: ", 0, 4294967295u, configuracion.semilla)
-                || !leerEntero("Cantidad de pasos (0 a 1000000): ", 0, 1000000, pasos)
-                || !leerEntero("Sistema: 1 manual, 2 Solar: ", 1, 2, perfil)) return EXIT_SUCCESS;
+        unsigned perfil = 0;
+        switch (opcion) {
+            case 1:
+                perfil = 1;
+                break;
+            case 2:
+                perfil = 2;
+                break;
+            case 3:
+                if (!leerEntero("Semilla: ", 0, 4294967295u, configuracion.semilla)
+                    || !leerEntero("Cantidad de pasos (0 a 1000000): ", 0, 1000000, pasos)
+                    || !leerEntero("Sistema: 1 manual, 2 Solar: ", 1, 2, perfil)) return 0;
+                break;
         }
         if (perfil == 1) {
-            if (!configurarPlanetas(configuracion)) return EXIT_SUCCESS;
+            if (!configurarPlanetas(configuracion)) return 0;
         } else {
             configuracion.sistemaSolar = true;
             configuracion.masaEstrella = MASA_SOL;
@@ -446,13 +503,14 @@ int main() {
 
         if (opcion == 3) {
             ejecutarSinGraficos(configuracion, pasos);
-            continue;
-        }
+        } else {
 #ifdef SIMULADOR_CON_SFML
-        if (!Visualizacion::ejecutar(configuracion)) return EXIT_SUCCESS;
+            if (!Visualizacion::ejecutar(configuracion)) return 0;
 #else
-        cout << "Esta compilacion no tiene ventana. Use la opcion 3.\n";
+            cout << "Esta compilacion no tiene ventana. Use la opcion 3.\n";
 #endif
-    }
+        }
+    } while (opcion != 0);
+    return 0;
 }
 #endif

@@ -24,22 +24,22 @@ classDiagram
         +PlanetaInicial planetas[9]
     }
     class CuerpoCeleste {
-        -int id_
-        -string nombre_
-        -double masa_
-        -Vector2D posicion_
-        -Vector2D velocidad_
-        -Vector2D aceleracion_
-        -bool activo_
+        -int id
+        -string nombre
+        -double masa
+        -Vector2D posicion
+        -Vector2D velocidad
+        -Vector2D aceleracion
+        -bool activo
         +CuerpoCeleste()
         +CuerpoCeleste(id, masa, posicion, velocidad, nombre)
-        +id() int
-        +nombre() string
-        +masa() double
-        +posicion() Vector2D
-        +velocidad() Vector2D
-        +aceleracion() Vector2D
-        +activo() bool
+        +obtenerId() int
+        +obtenerNombre() const string&
+        +obtenerMasa() double
+        +obtenerPosicion() Vector2D
+        +obtenerVelocidad() Vector2D
+        +obtenerAceleracion() Vector2D
+        +estaActivo() bool
         +actualizarAceleracion(a) void
         +actualizarMovimiento(p, v, a) void
         +desactivar() void
@@ -52,30 +52,30 @@ classDiagram
         +detectado() bool
     }
     class Simulador {
-        -CuerpoCeleste* planetas_
-        -CuerpoCeleste estrella_
-        -CuerpoCeleste salidas_[9]
-        -int cantidad_
-        -int cantidadSalidas_
-        -unsigned semilla_
-        -bool sistemaSolar_
-        -long long pasos_
-        -Encuentro encuentro_
+        -CuerpoCeleste* planetas
+        -CuerpoCeleste estrella
+        -CuerpoCeleste salidas[9]
+        -int cantidad
+        -int cantidadSalidas
+        -unsigned semilla
+        -bool sistemaSolar
+        -long long pasos
+        -Encuentro encuentro
         +Simulador()
         +~Simulador()
         +reiniciar(configuracion) bool
         +avanzar() bool
-        +estrella() CuerpoCeleste
-        +planeta(i) CuerpoCeleste
-        +salida(i) CuerpoCeleste
-        +cantidad() int
-        +cantidadSalidas() int
-        +semilla() unsigned
-        +sistemaSolar() bool
-        +pasos() long long
-        +tiempo() double
-        +encuentro() Encuentro
-        +detenido() bool
+        +obtenerEstrella() const CuerpoCeleste&
+        +obtenerPlaneta(i) const CuerpoCeleste&
+        +obtenerSalida(i) const CuerpoCeleste&
+        +obtenerCantidad() int
+        +obtenerCantidadSalidas() int
+        +obtenerSemilla() unsigned
+        +esSistemaSolar() bool
+        +obtenerPasos() long long
+        +obtenerTiempo() double
+        +obtenerEncuentro() const Encuentro&
+        +estaDetenido() bool
         +nombreCuerpo(id) string
         -calcularAceleraciones(posiciones, aceleraciones) void
         -actualizarAceleraciones() void
@@ -107,7 +107,7 @@ classDiagram
     Simulador ..> CuerpoSolar : perfil Solar
 ```
 
-`Simulador` reserva `planetas_` con `new[]` y lo libera con `delete[]`. Sus operaciones de copia están deshabilitadas para impedir duplicar el puntero propietario. Las funciones convencionales `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` administran los archivos y llaman al simulador. `guardarEstado` escribe una muestra CSV. `finalizarEjecucion` decide el motivo final a partir del estado del simulador y de los archivos.
+`Simulador` reserva `planetas` con `new[]` y lo libera con `delete[]`. Sus operaciones de copia están deshabilitadas para impedir duplicar el puntero propietario. Las funciones convencionales `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` administran los archivos y llaman al simulador. `guardarEstado` escribe una muestra CSV. `finalizarEjecucion` decide el motivo final a partir del estado del simulador y de los archivos.
 
 ## Visualización
 

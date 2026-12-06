@@ -27,7 +27,7 @@ int main() {
     Ejecucion ejecucion;
     if (!iniciarEjecucion(ejecucion, configuracion)) return 1;
     avanzarEjecucion(ejecucion);
-    if (ejecucion.simulador.cantidad() != 0 || ejecucion.simulador.cantidadSalidas() != 2) return 2;
+    if (ejecucion.simulador.obtenerCantidad() != 0 || ejecucion.simulador.obtenerCantidadSalidas() != 2) return 2;
     finalizarEjecucion(ejecucion, "limite_de_pasos");
     if (ejecucion.datos.is_open() || ejecucion.bitacora.is_open()) return 3;
     if (!contiene("planetas_1.txt", "salida_del_dominio") ||

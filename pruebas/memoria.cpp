@@ -38,15 +38,15 @@ bool probarArreglo() {
     for (int cantidad = 2; cantidad <= MAX_PLANETAS_MANUALES; ++cantidad) {
         configuracion.cantidad = cantidad;
         if (!simulador.reiniciar(configuracion)) return false;
-        if (!simulador.avanzar() || simulador.cantidad() != cantidad) return false;
+        if (!simulador.avanzar() || simulador.obtenerCantidad() != cantidad) return false;
         for (int i = 0; i < cantidad; ++i) {
-            if (simulador.planeta(i).id() != i + 1 || !simulador.planeta(i).activo()) return false;
+            if (simulador.obtenerPlaneta(i).obtenerId() != i + 1 || !simulador.obtenerPlaneta(i).estaActivo()) return false;
         }
     }
     configuracion.sistemaSolar = true;
     if (!simulador.reiniciar(configuracion)) return false;
     for (int paso = 0; paso < 243; ++paso) {
-        if (!simulador.avanzar() || simulador.cantidad() != MAX_PLANETAS) return false;
+        if (!simulador.avanzar() || simulador.obtenerCantidad() != MAX_PLANETAS) return false;
     }
     return true;
 }

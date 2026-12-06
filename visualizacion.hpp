@@ -1,4 +1,5 @@
-#pragma once
+#ifndef VISUALIZACION_HPP
+#define VISUALIZACION_HPP
 
 #include "simulador.hpp"
 
@@ -12,3 +13,5 @@ struct Entrada {
 
 bool ejecutar(const ConfiguracionSistema& configuracion);
 }
+
+#endif

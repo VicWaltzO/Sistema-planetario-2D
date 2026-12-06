@@ -1,4 +1,5 @@
-#pragma once
+#ifndef SIMULADOR_HPP
+#define SIMULADOR_HPP
 
 #include <fstream>
 #include <string>
@@ -37,35 +38,55 @@ struct ConfiguracionSistema {
 
 class CuerpoCeleste {
 private:
-    int id_ = 0;
-    std::string nombre_;
-    double masa_ = 0.0;
-    Vector2D posicion_;
-    Vector2D velocidad_;
-    Vector2D aceleracion_;
-    bool activo_ = false;
+    int id;
+    std::string nombre;
+    double masa;
+    Vector2D posicion;
+    Vector2D velocidad;
+    Vector2D aceleracion;
+    bool activo;
 
 public:
-    CuerpoCeleste() = default;
+    CuerpoCeleste();
     CuerpoCeleste(int id, double masa, Vector2D posicion, Vector2D velocidad,
                   const std::string& nombre = "");
-    int id() const { return id_; }
-    const std::string& nombre() const { return nombre_; }
-    double masa() const { return masa_; }
-    Vector2D posicion() const { return posicion_; }
-    Vector2D velocidad() const { return velocidad_; }
-    Vector2D aceleracion() const { return aceleracion_; }
-    bool activo() const { return activo_; }
-    void actualizarAceleracion(Vector2D aceleracion) { aceleracion_ = aceleracion; }
+    int obtenerId() const {
+        return id;
+    }
+    const std::string& obtenerNombre() const {
+        return nombre;
+    }
+    double obtenerMasa() const {
+        return masa;
+    }
+    Vector2D obtenerPosicion() const {
+        return posicion;
+    }
+    Vector2D obtenerVelocidad() const {
+        return velocidad;
+    }
+    Vector2D obtenerAceleracion() const {
+        return aceleracion;
+    }
+    bool estaActivo() const {
+        return activo;
+    }
+    void actualizarAceleracion(Vector2D aceleracion) {
+        this->aceleracion = aceleracion;
+    }
     void actualizarMovimiento(Vector2D posicion, Vector2D velocidad, Vector2D aceleracion);
-    void desactivar() { activo_ = false; }
+    void desactivar() {
+        activo = false;
+    }
 };
 
 struct Encuentro {
     int id1 = 0;
     int id2 = 0;
     double distancia = 0.0;
-    bool detectado() const { return id1 != 0; }
+    bool detectado() const {
+        return id1 != 0;
+    }
 };
 
 class Simulador {
@@ -74,15 +95,15 @@ private:
     void actualizarAceleraciones();
     Encuentro detectarEncuentro(const Vector2D posiciones[]) const;
     void retirarFueraDelDominio();
-    CuerpoCeleste* const planetas_;
-    CuerpoCeleste estrella_;
-    CuerpoCeleste salidas_[MAX_PLANETAS];
-    int cantidad_ = 0;
-    int cantidadSalidas_ = 0;
-    unsigned semilla_ = 0;
-    bool sistemaSolar_ = false;
-    long long pasos_ = 0;
-    Encuentro encuentro_;
+    CuerpoCeleste* planetas;
+    CuerpoCeleste estrella;
+    CuerpoCeleste salidas[MAX_PLANETAS];
+    int cantidad;
+    int cantidadSalidas;
+    unsigned semilla;
+    bool sistemaSolar;
+    long long pasos;
+    Encuentro encuentro;
 
 public:
     Simulador();
@@ -91,17 +112,39 @@ public:
     Simulador& operator=(const Simulador&) = delete;
     bool reiniciar(const ConfiguracionSistema& configuracion);
     bool avanzar();
-    const CuerpoCeleste& estrella() const { return estrella_; }
-    const CuerpoCeleste& planeta(int i) const { return planetas_[i]; }
-    const CuerpoCeleste& salida(int i) const { return salidas_[i]; }
-    int cantidad() const { return cantidad_; }
-    int cantidadSalidas() const { return cantidadSalidas_; }
-    unsigned semilla() const { return semilla_; }
-    bool sistemaSolar() const { return sistemaSolar_; }
-    long long pasos() const { return pasos_; }
-    double tiempo() const { return pasos_ * PASO; }
-    const Encuentro& encuentro() const { return encuentro_; }
-    bool detenido() const { return encuentro_.detectado() || cantidad_ == 0; }
+    const CuerpoCeleste& obtenerEstrella() const {
+        return estrella;
+    }
+    const CuerpoCeleste& obtenerPlaneta(int i) const {
+        return planetas[i];
+    }
+    const CuerpoCeleste& obtenerSalida(int i) const {
+        return salidas[i];
+    }
+    int obtenerCantidad() const {
+        return cantidad;
+    }
+    int obtenerCantidadSalidas() const {
+        return cantidadSalidas;
+    }
+    unsigned obtenerSemilla() const {
+        return semilla;
+    }
+    bool esSistemaSolar() const {
+        return sistemaSolar;
+    }
+    long long obtenerPasos() const {
+        return pasos;
+    }
+    double obtenerTiempo() const {
+        return pasos * PASO;
+    }
+    const Encuentro& obtenerEncuentro() const {
+        return encuentro;
+    }
+    bool estaDetenido() const {
+        return encuentro.detectado() || cantidad == 0;
+    }
     std::string nombreCuerpo(int id) const;
 };
 
@@ -117,3 +160,5 @@ double distanciaMinima(Vector2D inicio, Vector2D fin);
 bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion);
 void avanzarEjecucion(Ejecucion& ejecucion);
 void finalizarEjecucion(Ejecucion& ejecucion, const std::string& motivo);
+
+#endif
