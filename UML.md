@@ -61,6 +61,7 @@ classDiagram
         -bool sistemaSolar_
         -long long pasos_
         -Encuentro encuentro_
+        -bool errorNumerico_
         +Simulador()
         +~Simulador()
         +reiniciar(configuracion) bool
@@ -76,6 +77,7 @@ classDiagram
         +tiempo() double
         +encuentro() Encuentro
         +detenido() bool
+        +errorNumerico() bool
         +nombreCuerpo(id) string
         -calcularAceleraciones(posiciones, aceleraciones) void
         -actualizarAceleraciones() void
@@ -108,7 +110,7 @@ classDiagram
     Simulador ..> CuerpoSolar : perfil Solar
 ```
 
-`Simulador` reserva `planetas_` con `new[]` y lo libera con `delete[]`. Sus operaciones de copia están deshabilitadas para impedir duplicar el puntero propietario. Las funciones convencionales `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` administran los archivos y llaman al simulador. `guardarEstado` escribe una muestra CSV.
+`Simulador` reserva `planetas_` con `new[]` y lo libera con `delete[]`. Sus operaciones de copia están deshabilitadas para impedir duplicar el puntero propietario. `errorNumerico_` detiene el avance si una posición, aceleración o velocidad deja de ser finita. Las funciones convencionales `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` administran los archivos y llaman al simulador. `guardarEstado` escribe una muestra CSV. `finalizarEjecucion` decide un único motivo final a partir del estado del simulador y de los archivos.
 
 ## Visualización
 

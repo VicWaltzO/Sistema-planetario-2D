@@ -167,7 +167,9 @@ void actualizarTexto(sf::Text& resumen, sf::Text masas[], sf::Text& aviso,
     }
 
     const Encuentro& encuentro = simulador.encuentro();
-    if (encuentro.detectado()) {
+    if (simulador.errorNumerico()) {
+        snprintf(linea, sizeof(linea), "%s", "Error numerico: ultimo estado valido conservado.");
+    } else if (encuentro.detectado()) {
         snprintf(linea, sizeof(linea), "Encuentro cercano: %s y %s.",
                  simulador.nombreCuerpo(encuentro.id1).c_str(), simulador.nombreCuerpo(encuentro.id2).c_str());
     } else if (simulador.detenido()) {
@@ -319,7 +321,7 @@ void Ventana::dibujar(const Simulador& simulador, bool pausado, double velocidad
 bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
     Ventana ventana(configuracion.sistemaSolar);
     Ejecucion ejecucion;
-    if (!iniciarEjecucion(ejecucion, configuracion)) return false;
+    if (!iniciarEjecucion(ejecucion, configuracion)) return true;
     const Simulador& simulador = ejecucion.simulador;
     ventana.reiniciar(simulador);
 
@@ -355,7 +357,7 @@ bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
                 }
             } else if (entrada.accion == Accion::Reiniciar) {
                 finalizarEjecucion(ejecucion, "reinicio");
-                if (!iniciarEjecucion(ejecucion, configuracion)) return false;
+                if (!iniciarEjecucion(ejecucion, configuracion)) return true;
                 ventana.reiniciar(simulador);
                 pausado = false;
                 acumulador = 0.0;
@@ -376,6 +378,10 @@ bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
                 acumulador -= 1.0;
                 actualizarResumen = actualizarResumen || simulador.detenido() || simulador.cantidadSalidas() > 0;
             }
+        }
+        if (ejecucion.errorArchivo) {
+            finalizarEjecucion(ejecucion, "error_escritura");
+            return true;
         }
         ventana.dibujar(simulador, pausado, velocidad, actualizarResumen);
         actualizarResumen = false;

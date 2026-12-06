@@ -161,7 +161,7 @@ def probar(exe):
                 if proceso.poll() is None:
                     proceso.kill()
                     proceso.wait()
-        assert any("perfil=manual" in p.read_text()
+        assert any("planetas_iniciales=2" in p.read_text()
                    for p in carpeta.glob("ejecucion_*.txt"))
 
     normal = medir_velocidad(exe, "1")

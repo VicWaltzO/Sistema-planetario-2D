@@ -115,6 +115,7 @@ bool Simulador::reiniciar(const ConfiguracionSistema& configuracion) {
     cantidadSalidas_ = 0;
     pasos_ = 0;
     encuentro_ = {};
+    errorNumerico_ = false;
     estrella_ = CuerpoCeleste(0, configuracion.masaEstrella, {}, {});
 
     if (sistemaSolar_) {
@@ -194,6 +195,10 @@ bool Simulador::avanzar() {
                                + 0.5 * cuerpo.aceleracion().x * PASO * PASO;
         nuevasPosiciones[i].y = cuerpo.posicion().y + cuerpo.velocidad().y * PASO
                                + 0.5 * cuerpo.aceleracion().y * PASO * PASO;
+        if (!isfinite(nuevasPosiciones[i].x) || !isfinite(nuevasPosiciones[i].y)) {
+            errorNumerico_ = true;
+            return false;
+        }
     }
     // Se conserva el último estado válido si el nuevo paso cruza un umbral.
     encuentro_ = detectarEncuentro(nuevasPosiciones);
@@ -204,12 +209,26 @@ bool Simulador::avanzar() {
     // Las aceleraciones nuevas usan simultaneamente esas posiciones.
     calcularAceleraciones(nuevasPosiciones, nuevasAceleraciones);
     for (int i = 0; i < cantidad_; ++i) {
-        CuerpoCeleste& cuerpo = planetas_[i];
-        const Vector2D velocidad = {
+        if (!isfinite(nuevasAceleraciones[i].x) || !isfinite(nuevasAceleraciones[i].y)) {
+            errorNumerico_ = true;
+            return false;
+        }
+    }
+    Vector2D nuevasVelocidades[MAX_PLANETAS];
+    for (int i = 0; i < cantidad_; ++i) {
+        const CuerpoCeleste& cuerpo = planetas_[i];
+        nuevasVelocidades[i] = {
             cuerpo.velocidad().x + 0.5 * (cuerpo.aceleracion().x + nuevasAceleraciones[i].x) * PASO,
             cuerpo.velocidad().y + 0.5 * (cuerpo.aceleracion().y + nuevasAceleraciones[i].y) * PASO
         };
-        cuerpo.actualizarMovimiento(nuevasPosiciones[i], velocidad, nuevasAceleraciones[i]);
+        if (!isfinite(nuevasVelocidades[i].x) || !isfinite(nuevasVelocidades[i].y)) {
+            errorNumerico_ = true;
+            return false;
+        }
+    }
+    // Guardamos el paso solo cuando todos los resultados son válidos.
+    for (int i = 0; i < cantidad_; ++i) {
+        planetas_[i].actualizarMovimiento(nuevasPosiciones[i], nuevasVelocidades[i], nuevasAceleraciones[i]);
     }
     ++pasos_;
     retirarFueraDelDominio();
@@ -264,11 +283,10 @@ string Simulador::nombreCuerpo(int id) const {
 }
 
 const int PASOS_ENTRE_REGISTROS = 120;
-const string EPOCA_SOLAR = "2026-12-03 00:00 TDB";
 
-bool guardarEstado(Ejecucion& ejecucion) {
+void guardarEstado(Ejecucion& ejecucion) {
     const Simulador& simulador = ejecucion.simulador;
-    if (ejecucion.ultimoPaso == simulador.pasos()) return true;
+    if (ejecucion.ultimoPaso == simulador.pasos()) return;
 
     // Recorremos los ID para mantener el CSV ordenado incluso si sale un planeta.
     for (int id = 1; id <= MAX_PLANETAS; ++id) {
@@ -291,7 +309,6 @@ bool guardarEstado(Ejecucion& ejecucion) {
     ejecucion.datos.flush();
     if (!ejecucion.datos) ejecucion.errorArchivo = true;
     else ejecucion.ultimoPaso = simulador.pasos();
-    return !ejecucion.errorArchivo;
 }
 
 bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion) {
@@ -321,16 +338,12 @@ bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configur
     ejecucion.errorArchivo = false;
     const Simulador& simulador = ejecucion.simulador;
     ejecucion.datos << "tiempo_s,id,masa_kg,x_m,y_m,vx_m_s,vy_m_s,rapidez_m_s,ax_m_s2,ay_m_s2,estado\n";
-    ejecucion.bitacora << "semilla=" << simulador.semilla() << "\nplanetas=" << simulador.cantidad()
-                       << "\nperfil=" << (simulador.sistemaSolar() ? "sistema_solar" : "manual")
-                       << "\npaso_s=" << PASO << "\nmasa_sol_kg=" << simulador.estrella().masa()
-                       << "\npasos_por_registro=" << PASOS_ENTRE_REGISTROS << '\n';
-    if (simulador.sistemaSolar()) ejecucion.bitacora << "epoca_horizons=" << EPOCA_SOLAR << '\n';
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        const CuerpoCeleste& cuerpo = simulador.planeta(i);
-        ejecucion.bitacora << "cuerpo=" << cuerpo.id() << " nombre=" << cuerpo.nombre() << '\n';
-    }
-    if (!ejecucion.bitacora || !guardarEstado(ejecucion)) {
+    ejecucion.bitacora << "semilla=" << simulador.semilla()
+                       << "\nmasa_estelar_kg=" << simulador.estrella().masa()
+                       << "\nplanetas_iniciales=" << simulador.cantidad()
+                       << "\npaso_s=" << PASO << '\n';
+    guardarEstado(ejecucion);
+    if (!ejecucion.bitacora || ejecucion.errorArchivo) {
         cerr << "No se pudieron escribir los datos iniciales.\n";
         return false;
     }
@@ -338,16 +351,21 @@ bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configur
     return true;
 }
 
-bool avanzarEjecucion(Ejecucion& ejecucion) {
+void avanzarEjecucion(Ejecucion& ejecucion) {
     Simulador& simulador = ejecucion.simulador;
-    if (simulador.detenido() || ejecucion.errorArchivo) return false;
+    if (simulador.detenido() || ejecucion.errorArchivo) return;
     if (!simulador.avanzar()) {
-        const Encuentro& encuentro = simulador.encuentro();
-        ejecucion.bitacora << "evento=encuentro_cercano ultimo_tiempo_valido_s=" << simulador.tiempo()
-                           << " id_1=" << encuentro.id1 << " id_2=" << encuentro.id2
-                           << " distancia_minima_estimada_m=" << encuentro.distancia << '\n';
-        cout << "Encuentro cercano: " << simulador.nombreCuerpo(encuentro.id1) << " y "
-             << simulador.nombreCuerpo(encuentro.id2) << ".\n";
+        if (simulador.errorNumerico()) {
+            ejecucion.bitacora << "evento=error_numerico tiempo_s=" << simulador.tiempo() << '\n';
+            cerr << "Error numerico: se conserva el ultimo estado valido.\n";
+        } else if (simulador.encuentro().detectado()) {
+            const Encuentro& encuentro = simulador.encuentro();
+            ejecucion.bitacora << "evento=encuentro_cercano ultimo_tiempo_valido_s=" << simulador.tiempo()
+                               << " id_1=" << encuentro.id1 << " id_2=" << encuentro.id2
+                               << " distancia_minima_estimada_m=" << encuentro.distancia << '\n';
+            cout << "Encuentro cercano: " << simulador.nombreCuerpo(encuentro.id1) << " y "
+                 << simulador.nombreCuerpo(encuentro.id2) << ".\n";
+        }
     } else {
         for (int i = 0; i < simulador.cantidadSalidas(); ++i) {
             const CuerpoCeleste& cuerpo = simulador.salida(i);
@@ -359,21 +377,21 @@ bool avanzarEjecucion(Ejecucion& ejecucion) {
     }
     if (!ejecucion.bitacora || !ejecucion.datos) ejecucion.errorArchivo = true;
     if (ejecucion.errorArchivo) cerr << "Error al escribir los resultados.\n";
-    return !simulador.detenido() && !ejecucion.errorArchivo;
 }
 
 bool finalizarEjecucion(Ejecucion& ejecucion, const string& motivoSolicitado) {
     guardarEstado(ejecucion);
     const Simulador& simulador = ejecucion.simulador;
     string motivo = motivoSolicitado;
-    if (simulador.encuentro().detectado()) motivo = "encuentro_cercano";
+    if (ejecucion.errorArchivo) motivo = "error_escritura";
+    else if (simulador.errorNumerico()) motivo = "error_numerico";
+    else if (simulador.encuentro().detectado()) motivo = "encuentro_cercano";
     else if (simulador.cantidad() == 0) motivo = "salida_del_dominio";
     ejecucion.bitacora << "fin=" << motivo << " tiempo_s=" << simulador.tiempo() << '\n';
-    ejecucion.datos.flush();
-    ejecucion.bitacora.flush();
-    const bool correcto = !ejecucion.errorArchivo && ejecucion.datos && ejecucion.bitacora;
     ejecucion.datos.close();
     ejecucion.bitacora.close();
+    const bool correcto = !ejecucion.errorArchivo && ejecucion.datos && ejecucion.bitacora;
+    cout << "Fin: " << motivo << ". Pasos completados: " << simulador.pasos() << '\n';
     if (!correcto) cerr << "No se pudieron guardar todos los resultados.\n";
     return correcto;
 }
@@ -428,20 +446,14 @@ bool configurarPlanetas(ConfiguracionSistema& configuracion) {
     return true;
 }
 
-bool ejecutarSinGraficos(const ConfiguracionSistema& configuracion, unsigned limitePasos) {
+void ejecutarSinGraficos(const ConfiguracionSistema& configuracion, unsigned limitePasos) {
     Ejecucion ejecucion;
-    if (!iniciarEjecucion(ejecucion, configuracion)) return false;
+    if (!iniciarEjecucion(ejecucion, configuracion)) return;
     for (unsigned i = 0; i < limitePasos && !ejecucion.simulador.detenido()
          && !ejecucion.errorArchivo; ++i) {
         avanzarEjecucion(ejecucion);
     }
-    const Simulador& simulador = ejecucion.simulador;
-    string motivo = "limite_de_pasos";
-    if (simulador.encuentro().detectado()) motivo = "encuentro_cercano";
-    else if (simulador.cantidad() == 0) motivo = "salida_del_dominio";
-    const bool correcto = finalizarEjecucion(ejecucion, motivo);
-    cout << "Fin: " << motivo << ". Pasos completados: " << simulador.pasos() << '\n';
-    return correcto;
+    finalizarEjecucion(ejecucion, "limite_de_pasos");
 }
 
 #ifndef SIMULADOR_SIN_MAIN
@@ -472,7 +484,7 @@ int main() {
         }
 
         if (opcion == 3) {
-            if (!ejecutarSinGraficos(configuracion, pasos)) return EXIT_FAILURE;
+            ejecutarSinGraficos(configuracion, pasos);
             continue;
         }
 #ifdef SIMULADOR_CON_SFML

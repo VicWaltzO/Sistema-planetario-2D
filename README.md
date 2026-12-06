@@ -48,13 +48,13 @@ r_nuevo = r + v·dt + ½·a·dt²
 v_nuevo = v + ½·(a + a_nueva)·dt
 ```
 
-Se calculan primero las posiciones nuevas de **todos** los planetas, luego todas las aceleraciones nuevas y por último sus velocidades. En modo manual, `srand(semilla)` inicializa `rand()`. El ángulo inicial es aleatorio; la rapidez de referencia es `sqrt(G·M·(1 ± e)/r)`, con `e` entre 0,02 y 0,08 y signo aleatorio. La velocidad se dirige como `(-sen θ, cos θ)`, perpendicular al radio. Las perturbaciones posteriores pueden cambiar la excentricidad y producir encuentros.
+Se calculan primero las posiciones nuevas de **todos** los planetas, luego todas las aceleraciones nuevas y por último sus velocidades. Antes de guardar el paso, `isfinite()` comprueba los tres resultados; si alguno es inválido, se detiene la integración y se conserva el último estado. En modo manual, `srand(semilla)` inicializa `rand()`. El ángulo inicial es aleatorio; la rapidez de referencia es `sqrt(G·M·(1 ± e)/r)`, con `e` entre 0,02 y 0,08 y signo aleatorio. La velocidad se dirige como `(-sen θ, cos θ)`, perpendicular al radio. Las perturbaciones posteriores pueden cambiar la excentricidad y producir encuentros.
 
 El programa detiene la integración si durante un paso la separación estimada baja de 0,06 UA con la estrella o 0,03 UA entre planetas. Conserva el último estado válido. Estos son umbrales numéricos de seguridad, no radios físicos. Elimina planetas que superan 15 UA en sistemas manuales o 60 UA en el perfil Solar. Una inestabilidad puede surgir de las interacciones físicas; el paso fijo añade error numérico, especialmente cerca de encuentros; los umbrales y el dominio también pueden detener artificialmente una corrida. El modelo es plano y no permite que la estrella retroceda.
 
 ## Archivos y pruebas
 
-Cada ejecución crea directamente en el directorio de trabajo un par nuevo `planetas_N.txt` y `ejecucion_N.txt`, comenzando en N=1. No sobrescribe pares previos. `planetas_N.txt` es CSV, ordenado por tiempo e ID, con masa, posición, velocidad, rapidez, aceleración y estado de cada planeta. Se registra el inicio, cada 120 pasos, una salida de dominio y el estado final. `ejecucion_N.txt` registra configuración, encuentros, salidas y motivo de fin. Ambos se escriben con `ofstream` y `setprecision(10)`, comprobando apertura y escritura.
+Cada ejecución crea directamente en el directorio de trabajo un par nuevo `planetas_N.txt` y `ejecucion_N.txt`, comenzando en N=1. No sobrescribe pares previos. `planetas_N.txt` es CSV, ordenado por tiempo e ID, con masa, posición, velocidad, rapidez, aceleración y estado de cada planeta. Se registra el inicio, cada 120 pasos, una salida de dominio y el estado final. `ejecucion_N.txt` registra semilla, masa estelar, cantidad inicial, paso temporal, encuentros, salidas y motivo de fin. Distingue encuentro, salida de todos los cuerpos, error numérico, error de escritura, cierre voluntario y límite de pasos. Ambos se escriben con `ofstream` y `setprecision(10)`, comprobando apertura, escritura y cierre. Un error de archivo recuperable devuelve el programa al menú.
 
 ```powershell
 python pruebas\validar.py build-numerico\SimuladorGravitatorio.exe
@@ -62,6 +62,12 @@ python pruebas\comparar_pasos.py build-numerico\SimuladorGravitatorio.exe
 python pruebas\ventana.py build-e0\SimuladorGravitatorio.exe
 g++ -std=c++17 -DSIMULADOR_SIN_MAIN main.cpp pruebas\memoria.cpp -o "$env:TEMP\simulador-memoria.exe"
 & "$env:TEMP\simulador-memoria.exe"
+g++ -std=c++17 -DSIMULADOR_SIN_MAIN main.cpp pruebas\estados.cpp -o "$env:TEMP\simulador-estados.exe"
+$prueba = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $prueba | Out-Null
+Push-Location $prueba
+& "$env:TEMP\simulador-estados.exe"
+Pop-Location
 ```
 
 `pruebas/comparar_versiones.py` compara esta versión con el ejecutable anterior, si se dispone de él. La prueba de 1800 s se ejecuta fuera del programa final. El [UML](UML.md) y el [reporte](REPORTE.md) describen la estructura y los resultados.

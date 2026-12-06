@@ -1,64 +1,63 @@
-# Reporte de simplificación académica definitiva
+# Reporte de la simplificación localizada
 
-## Respaldo y alcance
+## Versión preservada
 
-Antes de editar se revisó Git: la versión funcional está en el commit `76ce579` de `codex/consolidacion-final`. El trabajo actual se hizo en `codex/simplificacion-academica-definitiva`; las carpetas y ZIP no rastreados del usuario no se tocaron. Solo `main.cpp` y `simulador.hpp` contienen código académico. `visualizacion.cpp/.hpp` siguen separados y el dibujo se adaptó solo a los nuevos getters y a los retornos de las funciones de ejecución.
+Antes de modificar se comprobó Git. El código funcional anterior está en el commit `7d5f29c`, rama `codex/simplificacion-academica-definitiva`; esta revisión se hizo en `codex/simplificacion-localizada-final`. Los archivos no rastreados del usuario permanecieron intactos. `visualizacion.cpp` depende de `Ejecucion`, de `Simulador::detenido()` y de las funciones `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion`; solo se ajustó para mostrar el error numérico y volver al menú ante errores de archivo.
 
-## Cambios concretos
+## Cambios
 
-| Tipo | Antes | Ahora |
-|---|---|---|
-| Bibliotecas académicas eliminadas | `<filesystem>`, `<stdexcept>`, `<limits>` | No se incluyen |
-| Biblioteca adicional conservada | `<sstream>` | `istringstream` verifica la línea completa, en especial `masa distancia`, y rechaza texto sobrante |
-| Entrada principal | `argc`, `argv`, `Opciones`, `leerNatural`, `leerOpciones`, menú con tres entradas | `int main()` y menú 1/2/3/0; `leerEntero` y `leerNumero` con bucles y fin de entrada controlado |
-| Errores académicos | `throw`, `try/catch` y excepciones de archivos | Condicionales y retornos `bool`; se comprueba apertura, escritura y `flush` |
-| Archivos | Carpetas creadas con `filesystem`, `fstream`, precisión de 16 cifras | Pares planos numerados con `ofstream`, `setprecision(10)` y apertura en modo añadir |
-| Estado de cuerpos | `CuerpoCeleste` como `struct` con campos públicos | Clase con campos privados, constructores y getters; métodos de actualización necesarios |
-| Colecciones auxiliares | Arreglo de punteros por ID al exportar | Bucles sencillos para cada ID, sin arreglo auxiliar |
-| Fórmulas | `hypot` | `sqrt(x*x+y*y)` explícito |
-| Constantes y comprobaciones | `inline constexpr`, `static_assert` | `const`; se quitó la aserción redundante de la tabla Solar |
-| Clases conservadas | `Simulador`; `CuerpoCeleste` era estructura | `Simulador` y `CuerpoCeleste`, con encapsulamiento y composición, sin herencia |
+| Elemento | Resultado |
+|---|---|
+| `guardarEstado()` | Conserva el recorrido por ID y una sola muestra por paso; ahora usa el estado `errorArchivo` sin un retorno `bool` duplicado |
+| `iniciarEjecucion()` | La bitácora inicial contiene solo semilla, masa estelar, cantidad de cuerpos y paso temporal; conserva archivos numerados y verifica apertura y primera muestra |
+| `avanzarEjecucion()` | Ya no devuelve un `bool` que los llamadores ignoraban; registra encuentros, salidas y errores numéricos |
+| `finalizarEjecucion()` | Decide en un solo lugar el motivo final, cierra los dos `ofstream` y comprueba el resultado |
+| `ejecutarSinGraficos()` | Dejó de devolver un resultado que el menú no necesita; ante fallo informa y vuelve al menú |
+| `Simulador::avanzar()` | Verifica con `isfinite()` todas las posiciones, aceleraciones y velocidades nuevas antes de modificar los cuerpos |
+| Funciones eliminadas | Ninguna función completa: las cuatro funciones de exportación tienen responsabilidades distintas |
+| Bibliotecas eliminadas en esta revisión | Ninguna; `sstream` sigue siendo necesaria para validar `masa distancia` en una sola línea y rechazar texto adicional |
 
-El motor conserva `new[]`, `delete[]`, prohibición de copia de `Simulador`, `double`, `rand()/srand()`, `isfinite`, gravitación 2D planeta–Sol y planeta–planeta, estrella fija, Velocity Verlet de 3600 s, encuentros y retiro del dominio. No se usó `std::vector`, lambda ni plantillas propias. La opción 3 permite semilla y cantidad de pasos sin gráficos. La física no se ajustó para mejorar la apariencia visual.
+`Ejecucion` conserva sus cinco atributos: el simulador, dos archivos, el último paso exportado y el indicador de fallo de escritura. El último paso evita duplicar filas al cerrar; el indicador permite detener también la ventana. No se incorporaron `filesystem`, `limits`, `stdexcept`, excepciones explícitas, argumentos de consola ni código académico en SFML.
 
-## Líneas físicas
+## Líneas
 
-Contadas con líneas en blanco y comentarios, comparando con `76ce579`:
+Se contaron líneas físicas, incluidos comentarios y espacios en blanco.
 
-| Archivo | Antes | Después | Cambio |
+| Archivo | Antes (`7d5f29c`) | Después | Cambio |
 |---|---:|---:|---:|
-| `main.cpp` | 518 | 485 | −33 |
-| `simulador.hpp` | 110 | 120 | +10 |
-| **Académico total** | **628** | **605** | **−23** |
-| `visualizacion.cpp` | 382 | 383 | +1 |
-| `visualizacion.hpp` | 14 | 14 | 0 |
+| `main.cpp` | 485 | 497 | +12 |
+| `simulador.hpp` | 120 | 122 | +2 |
+| **Académico total** | **605** | **619** | **+14** |
+| Bloque de cuatro funciones de exportación en `main.cpp` | 112 | 112 | 0 |
 
-La reducción de líneas es modesta. La simplificación principal es de conceptos y rutas de control: desaparecen el analizador de argumentos, la gestión de directorios y las excepciones explícitas. La meta orientativa de 300–380 líneas en `main.cpp` no se alcanzó; quitar fórmulas, validaciones o registros necesarios para cumplirla habría perjudicado la corrección y la legibilidad. `simulador.hpp` quedó en 120 líneas, dentro del intervalo orientativo.
+No se alcanzó el objetivo orientativo de 505–560 líneas. La bitácora y la coordinación se hicieron más directas, pero la verificación del paso completo y la distinción de errores añaden código necesario. No se comprimieron instrucciones ni se trasladaron responsabilidades para reducir artificialmente el conteo.
 
-## Validación ejecutada
+## Funcionalidades conservadas y pruebas
+
+Se conservaron `CuerpoCeleste`, `Simulador`, encapsulamiento, composición, `new[]`/`delete[]`, `= delete`, gravedad de Newton en 2D, Sol fijo, interacciones planeta–planeta, Velocity Verlet de 3600 s, condiciones iniciales y perfil Solar, detección de encuentros, salida del dominio, CSV ordenado y los controles 1×/100×.
 
 | Prueba | Resultado |
 |---|---|
-| Compilación GCC UCRT64 con CMake, numérica y SFML 3.1.0 | Ambas correctas |
-| Sistema ligero, semilla 42 | 4000 pasos sin incidente |
-| Tres planetas de 150 UMT cercanos | Encuentro cercano registrado |
-| CSV y bitácora | Cabecera, orden tiempo/ID, muestra cada 120 pasos, final, archivos numerados y preservación del par previo |
-| Apertura fallida | Si los nombres esperados son directorios, se informa el error y el programa termina con código 1 |
-| Gravedad, tangencia, rapidez inicial y primera actualización Verlet | Correctas con tolerancia acorde a 10 decimales exportados |
-| Semilla repetida | CSV idénticos entre ejecuciones del mismo ejecutable |
-| Entradas inválidas y fin de entrada | Rechazo de semilla negativa/fuera de rango, pasos y masas/distancias inválidas; sin bucles infinitos |
-| Perfil Solar | Nueve cuerpos iniciales y bitácora correcta |
-| Ventana | Abre; pausa, R, N, S, Esc y velocidades 1×/100× verificadas |
-| Memoria dinámica | 100 ciclos con 2–5 planetas y perfil Solar; reservas y liberaciones de arreglos equilibradas |
-| Versión anterior frente a actual | Casos ligero, masivo y Solar: 12, 6 y 27 filas; desvío relativo máximo `4,23×10⁻¹¹` |
-| Paso temporal independiente a 100 días | 3600/1800 s difieren 136 103 m; frente a referencia de 900 s, errores de 170 129 m y 34 026 m |
+| Compilación numérica y gráfica con GCC UCRT64/SFML 3.1.0 | Correcta |
+| Menú, entradas inválidas y fin de entrada | Correctos; un fallo de apertura regresa al menú |
+| CSV inicial, periódico y final; numeración y no sobrescritura | Correctos |
+| Repetición con semilla 42 | CSV idénticos |
+| Comparación física con `7d5f29c` | Casos ligero, masivo y Solar: CSV idénticos (12, 6 y 27 filas) |
+| Encuentro cercano de planetas masivos | Evento y motivo registrados |
+| Retiro de dos cuerpos fuera del dominio | Estados CSV, eventos y `fin=salida_del_dominio` correctos |
+| Error numérico inyectado en prueba separada | Detiene el paso 0, conserva posiciones y registra `fin=error_numerico` |
+| Error de escritura inducido | Registra `fin=error_escritura` en la bitácora disponible |
+| Cierre de archivos | Ambos `ofstream` cerrados después de finalizar |
+| Memoria dinámica | 100 ciclos con 2–5 planetas y perfil Solar: `new[]` y `delete[]` equilibrados |
+| Ventana | Pausa, reinicio, nuevo sistema, cierre, 1× y 100× correctos |
+| Comparación separada de pasos 3600/1800 s | Diferencia de 136 103 m tras 100 días, sin cambiar el paso del programa |
 
-Las pruebas están en `pruebas/validar.py`, `comparar_versiones.py`, `comparar_pasos.py`, `ventana.py` y `memoria.cpp`. La comparación temporal no altera el paso de 3600 s del ejecutable. El contador de memoria comprueba específicamente el equilibrio de `new[]`/`delete[]`; no sustituye un detector general de fugas. La exactitud astronómica de los datos del perfil Solar tampoco se volvió a validar contra JPL.
+La prueba numérica extrema usa una configuración directa fuera de los rangos del menú para activar la protección; no representa un sistema físico admisible. El contador de memoria verifica específicamente arreglos, no todas las posibles fugas del proceso.
 
-## Interpretación física y límites
+## Limitaciones físicas
 
-Los planetas masivos y próximos se perturban más y pueden llegar a un encuentro físicamente inestable. El paso fijo de 3600 s introduce un error numérico que aumenta cuando la aceleración cambia rápido; la comparación con 1800 s permite estimar su efecto. Los umbrales de 0,06 y 0,03 UA y las fronteras de 15/60 UA son decisiones artificiales de seguridad y presentación. El encuentro se estima mediante el segmento relativo de un paso, no mediante la trayectoria continua exacta. La estrella no se mueve, el sistema es plano y no se consideran fuerzas no gravitatorias.
+El modelo es bidimensional, mantiene fija la estrella y omite fuerzas no gravitatorias. El paso fijo acumula error cerca de encuentros; la distancia mínima se estima con un segmento por paso. Los umbrales de encuentro y los límites de dominio son barreras numéricas artificiales. Un sistema masivo puede ser físicamente inestable aunque el integrador sea correcto. La exactitud astronómica de la tabla inicial del perfil Solar no se volvió a contrastar con JPL.
 
 ## Asistencia de IA
 
-La visualización SFML fue desarrollada con asistencia de IA. También hubo asistencia de IA en la simplificación del código académico, la adaptación de pruebas, la comparación numérica y esta documentación. Los requisitos y parámetros físicos fueron proporcionados por el proyecto; el equipo debe comprender y poder defender las ecuaciones y las decisiones de implementación.
+La visualización SFML fue desarrollada con asistencia de IA. Esta revisión también recibió asistencia de IA en la exportación, la coordinación, las comprobaciones numéricas, las pruebas y la documentación. Los requisitos y parámetros físicos proceden del proyecto; el equipo debe poder explicar y modificar el código presentado.

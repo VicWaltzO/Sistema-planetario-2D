@@ -25,14 +25,21 @@ def comparar(anterior, actual):
             viejo, nuevo = raiz / "viejo", raiz / "nuevo"
             viejo.mkdir()
             nuevo.mkdir()
-            proceso = subprocess.run([str(anterior), "--sin-graficos", "--semilla", "42", "--pasos", str(pasos)],
-                                     input=entrada_anterior, cwd=viejo, text=True, capture_output=True, timeout=40)
+            proceso = subprocess.run([str(anterior)],
+                                     input=f"3\n42\n{pasos}\n" + entrada_anterior + "0\n",
+                                     cwd=viejo, text=True, capture_output=True, timeout=40)
+            if not (viejo / "planetas_1.txt").exists():
+                proceso = subprocess.run([str(anterior), "--sin-graficos", "--semilla", "42", "--pasos", str(pasos)],
+                                         input=entrada_anterior, cwd=viejo, text=True, capture_output=True, timeout=40)
             assert proceso.returncode == 0, proceso.stdout + proceso.stderr
             proceso = subprocess.run([str(actual)],
                                      input=f"3\n42\n{pasos}\n" + entrada_actual + "0\n",
                                      cwd=nuevo, text=True, capture_output=True, timeout=40)
             assert proceso.returncode == 0, proceso.stdout + proceso.stderr
-            anteriores = leer(next((viejo / "resultados").glob("*/planetas.txt")))
+            ruta_anterior = viejo / "planetas_1.txt"
+            if not ruta_anterior.exists():
+                ruta_anterior = next((viejo / "resultados").glob("*/planetas.txt"))
+            anteriores = leer(ruta_anterior)
             actuales = leer(nuevo / "planetas_1.txt")
             assert len(anteriores) == len(actuales), nombre
             peor = 0.0

@@ -88,7 +88,8 @@ public:
     long long pasos() const { return pasos_; }
     double tiempo() const { return pasos_ * PASO; }
     const Encuentro& encuentro() const { return encuentro_; }
-    bool detenido() const { return encuentro_.detectado() || cantidad_ == 0; }
+    bool errorNumerico() const { return errorNumerico_; }
+    bool detenido() const { return errorNumerico_ || encuentro_.detectado() || cantidad_ == 0; }
     std::string nombreCuerpo(int id) const;
 
 private:
@@ -105,6 +106,7 @@ private:
     bool sistemaSolar_ = false;
     long long pasos_ = 0;
     Encuentro encuentro_;
+    bool errorNumerico_ = false;
 };
 
 struct Ejecucion {
@@ -116,5 +118,5 @@ struct Ejecucion {
 };
 
 bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion);
-bool avanzarEjecucion(Ejecucion& ejecucion);
+void avanzarEjecucion(Ejecucion& ejecucion);
 bool finalizarEjecucion(Ejecucion& ejecucion, const std::string& motivo);

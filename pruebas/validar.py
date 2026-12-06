@@ -107,7 +107,8 @@ def validar(exe):
 
         ruta, bitacora, _ = ejecutar(exe, carpeta)
         assert len([f for f in datos(ruta) if float(f["tiempo_s"]) == 0]) == 9
-        assert "perfil=sistema_solar" in bitacora.read_text()
+        assert "planetas_iniciales=9" in bitacora.read_text()
+        assert "masa_estelar_kg=" in bitacora.read_text()
 
         invalida = "9\n3\n-1\n4294967296\n42\n-1\n1000001\n0\n1\n0.2\n1\n1\n6\n2\n151 1\n1 0.1\n1 1\n0 2\n0\n"
         _, _, salida = ejecutar(exe, carpeta, pasos=0, entrada=invalida)
@@ -121,9 +122,10 @@ def validar(exe):
         bloqueada.mkdir()
         (bloqueada / "planetas_1.txt").mkdir()
         (bloqueada / "ejecucion_1.txt").mkdir()
-        proceso = subprocess.run([str(exe)], input="3\n42\n0\n2\n", cwd=bloqueada,
+        proceso = subprocess.run([str(exe)], input="3\n42\n0\n2\n0\n", cwd=bloqueada,
                                  text=True, capture_output=True, timeout=5)
-        assert proceso.returncode != 0 and "No se pudieron abrir" in proceso.stderr
+        assert proceso.returncode == 0 and "No se pudieron abrir" in proceso.stderr
+        assert proceso.stdout.count("Opcion:") == 2
     print("CSV, gravedad, Verlet, semilla, entradas invalidas y perfil solar: correctos.")
 
 
