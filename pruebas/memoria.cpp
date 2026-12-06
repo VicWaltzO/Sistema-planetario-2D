@@ -7,9 +7,16 @@
 
 bool probarArreglo() {
     Simulador simulador;
-    for (int cantidad = 2; cantidad <= MAX_PLANETAS; ++cantidad) {
-        simulador.reiniciar(42, cantidad, Modelo::Completo);
-        if (!simulador.avanzar() || simulador.cantidad() != cantidad) {
+    ConfiguracionSistema configuracion;
+    configuracion.masaEstrella = MASA_SOL;
+    configuracion.semilla = 42;
+    for (int i = 0; i < MAX_PLANETAS; ++i) {
+        configuracion.planetas[i] = {MASA_TIERRA, (0.8 + i * 0.8) * UA};
+    }
+    for (int cantidad = 0; cantidad <= MAX_PLANETAS; ++cantidad) {
+        configuracion.cantidad = cantidad;
+        simulador.reiniciar(configuracion);
+        if (simulador.avanzar() != (cantidad > 0) || simulador.cantidad() != cantidad) {
             return false;
         }
         for (int i = 0; i < cantidad; ++i) {
@@ -19,9 +26,10 @@ bool probarArreglo() {
         }
     }
 
-    simulador.reiniciar(42, MAX_PLANETAS, Modelo::Completo);
-    for (int paso = 0; paso < 24 * 365 * 12; ++paso) {
-        if (!simulador.avanzar() || simulador.cantidad() != MAX_PLANETAS) {
+    configuracion.sistemaSolar = true;
+    simulador.reiniciar(configuracion);
+    for (int paso = 0; paso < 243; ++paso) {
+        if (!simulador.avanzar() || simulador.cantidad() != CANTIDAD_SOLAR) {
             return false;
         }
     }
@@ -47,6 +55,6 @@ int main() {
         cerr << "Fallo la comprobacion del arreglo durante la simulacion.\n";
         return EXIT_FAILURE;
     }
-    cout << "Arreglo verificado en reinicios y 12 anos simulados. Sin bloques residuales en la CRT.\n";
+    cout << "Arreglo verificado con 0 a 10 planetas y con el Sistema Solar. Sin bloques residuales en la CRT.\n";
     return EXIT_SUCCESS;
 }

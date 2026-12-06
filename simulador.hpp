@@ -6,7 +6,7 @@
 inline constexpr double UA = 1.495978707e11;
 inline constexpr double DIA = 86400.0;
 inline constexpr double PASO = 3600.0;
-inline constexpr int MAX_PLANETAS = 5;
+inline constexpr int MAX_PLANETAS = 10;
 inline constexpr int PASOS_POR_SEGUNDO_REAL = 240;
 extern const char* const NOMBRES[];
 
@@ -15,16 +15,28 @@ struct Vector2D {
     double y = 0.0;
 };
 
-enum class Categoria { Estrella, Terrestre, GiganteGaseoso };
-enum class Modelo { Completo, Simplificado };
+enum class Categoria { Estrella, Planeta };
 
-const char* nombreModelo(Modelo modelo);
+struct PlanetaInicial {
+    double masa = 0.0;
+    double distancia = 0.0;
+};
+
+// Las masas y distancias de la configuración se almacenan en SI.
+struct ConfiguracionSistema {
+    double masaEstrella = 0.0;
+    int cantidad = 0;
+    unsigned semilla = 0;
+    bool sistemaSolar = false;
+    PlanetaInicial planetas[MAX_PLANETAS];
+};
 
 class CuerpoCeleste {
 public:
     CuerpoCeleste() = default;
-    CuerpoCeleste(int id, Categoria categoria, double masa, Vector2D posicion, Vector2D velocidad)
-        : id_(id), nombre_(NOMBRES[id]), categoria_(categoria), masa_(masa),
+    CuerpoCeleste(int id, Categoria categoria, double masa, Vector2D posicion, Vector2D velocidad,
+                  const char* nombre = nullptr)
+        : id_(id), nombre_(nombre ? nombre : NOMBRES[id]), categoria_(categoria), masa_(masa),
           posicion_(posicion), velocidad_(velocidad), activo_(true) {}
 
     int id() const { return id_; }
@@ -73,7 +85,7 @@ public:
     Simulador(const Simulador&) = delete;
     Simulador& operator=(const Simulador&) = delete;
 
-    void reiniciar(unsigned semilla, int cantidad, Modelo modelo);
+    void reiniciar(const ConfiguracionSistema& configuracion);
     bool avanzar();
 
     const CuerpoCeleste& estrella() const { return estrella_; }
@@ -82,7 +94,8 @@ public:
     int cantidad() const { return cantidad_; }
     int cantidadSalidas() const { return cantidadSalidas_; }
     unsigned semilla() const { return semilla_; }
-    Modelo modelo() const { return modelo_; }
+    bool sistemaSolar() const { return sistemaSolar_; }
+    const char* nombreCuerpo(int id) const;
     long long pasos() const { return pasos_; }
     double tiempo() const { return static_cast<double>(pasos_) * PASO; }
     const Encuentro& encuentro() const { return encuentro_; }
@@ -100,7 +113,7 @@ private:
     int cantidad_ = 0;
     int cantidadSalidas_ = 0;
     unsigned semilla_ = 0;
-    Modelo modelo_ = Modelo::Completo;
+    bool sistemaSolar_ = false;
     long long pasos_ = 0;
     Encuentro encuentro_;
 };
@@ -124,7 +137,7 @@ private:
 
 class Ejecucion {
 public:
-    void iniciar(unsigned semilla, int cantidad, Modelo modelo);
+    void iniciar(const ConfiguracionSistema& configuracion);
     bool avanzar();
     void finalizar(const char* motivo);
     const Simulador& simulador() const { return simulador_; }
