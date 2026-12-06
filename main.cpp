@@ -20,15 +20,19 @@ const string NOMBRES[] = {
     "Planeta 6", "Planeta 7", "Planeta 8", "Planeta 9"
 };
 
-double modulo(Vector2D v) { return sqrt(v.x * v.x + v.y * v.y); }
+double modulo(Vector2D vector) {
+    return sqrt(vector.x * vector.x + vector.y * vector.y);
+}
 
-// Calcula la menor separacion entre dos cuerpos durante un paso linealizado.
+// Aproximamos la distancia mínima durante un paso.
 double distanciaMinima(Vector2D inicio, Vector2D fin) {
     double dx = fin.x - inicio.x;
     double dy = fin.y - inicio.y;
-    double longitud2 = dx * dx + dy * dy;
+    double desplazamiento2 = dx * dx + dy * dy;
     double fraccion = 0.0;
-    if (longitud2 > 0.0) fraccion = -(inicio.x * dx + inicio.y * dy) / longitud2;
+    if (desplazamiento2 > 0.0) {
+        fraccion = -(inicio.x * dx + inicio.y * dy) / desplazamiento2;
+    }
     if (fraccion < 0.0) fraccion = 0.0;
     if (fraccion > 1.0) fraccion = 1.0;
     double x = inicio.x + fraccion * dx;
@@ -61,8 +65,9 @@ CuerpoCeleste::CuerpoCeleste(int id, double masa, Vector2D posicion,
     this->activo = true;
 }
 
-void CuerpoCeleste::actualizarMovimiento(Vector2D posicion, Vector2D velocidad,
-                                          Vector2D aceleracion) {
+void CuerpoCeleste::actualizarMovimiento(Vector2D posicion,
+                                         Vector2D velocidad,
+                                         Vector2D aceleracion) {
     this->posicion = posicion;
     this->velocidad = velocidad;
     this->aceleracion = aceleracion;
@@ -89,8 +94,7 @@ struct CuerpoSolar {
     Vector2D velocidadKmS;
 };
 
-// JPL Horizons, JD 2461377.5 TDB. Centro 500@10, eclíptica J2000.
-// Vectores geométricos de los centros de los cuerpos, componentes x e y.
+// Estados heliocéntricos de JPL Horizons, JD 2461377.5 TDB, eclíptica J2000.
 const CuerpoSolar CUERPOS_SOLARES[] = {
     {"Mercurio", 0.0553, {-5.909583746624921E+07, -1.367958000265059E+07}, {8.695069864360355E-01, -4.536433046049387E+01}},
     {"Venus", 0.815, {-8.312700685721756E+06, 1.072868548078537E+08}, {-3.503473782472167E+01, -2.893613398244657E+00}},
@@ -104,8 +108,9 @@ const CuerpoSolar CUERPOS_SOLARES[] = {
 };
 const int CANTIDAD_SOLAR = 9;
 
-// rand() se reinicia con la semilla en cada reinicio para repetir el sistema.
-double aleatorio01() { return double(rand()) / RAND_MAX; }
+double aleatorio01() {
+    return double(rand()) / RAND_MAX;
+}
 
 bool posicionesIniciales(const ConfiguracionSistema& configuracion,
                          double angulos[], Vector2D posiciones[]) {
@@ -133,6 +138,7 @@ bool Simulador::reiniciar(const ConfiguracionSistema& configuracion) {
         (!configuracion.sistemaSolar && (configuracion.cantidad < 2 || configuracion.cantidad > MAX_PLANETAS_MANUALES))) {
         return false;
     }
+    // La semilla permite repetir las posiciones y velocidades iniciales.
     srand(configuracion.semilla);
     double angulos[MAX_PLANETAS];
     Vector2D posiciones[MAX_PLANETAS];
@@ -161,7 +167,7 @@ bool Simulador::reiniciar(const ConfiguracionSistema& configuracion) {
         return true;
     }
 
-    // La rapidez inicial es kepleriana; la evolucion posterior incluye perturbaciones mutuas.
+    // La velocidad inicial es tangencial; la rapidez depende de la excentricidad.
     for (int i = 0; i < cantidad; ++i) {
         const PlanetaInicial& planeta = configuracion.planetas[i];
         double radio = planeta.distancia;
@@ -185,20 +191,20 @@ void Simulador::calcularAceleraciones(const Vector2D posiciones[], Vector2D acel
     for (int i = 0; i < cantidad; ++i) {
         double x = posiciones[i].x;
         double y = posiciones[i].y;
-        double distancia2 = x * x + y * y;
-        double factor = -G * estrella.obtenerMasa() / (distancia2 * sqrt(distancia2));
-        aceleraciones[i] = {factor * x, factor * y};
+        double radio2 = x * x + y * y;
+        double factorG = -G * estrella.obtenerMasa() / (radio2 * sqrt(radio2));
+        aceleraciones[i] = {factorG * x, factorG * y};
     }
     for (int i = 0; i < cantidad; ++i) {
         for (int j = i + 1; j < cantidad; ++j) {
             double dx = posiciones[j].x - posiciones[i].x;
             double dy = posiciones[j].y - posiciones[i].y;
-            double distancia2 = dx * dx + dy * dy;
-            double factor = G / (distancia2 * sqrt(distancia2));
-            aceleraciones[i].x += factor * planetas[j].obtenerMasa() * dx;
-            aceleraciones[i].y += factor * planetas[j].obtenerMasa() * dy;
-            aceleraciones[j].x -= factor * planetas[i].obtenerMasa() * dx;
-            aceleraciones[j].y -= factor * planetas[i].obtenerMasa() * dy;
+            double separacion2 = dx * dx + dy * dy;
+            double factorG = G / (separacion2 * sqrt(separacion2));
+            aceleraciones[i].x += factorG * planetas[j].obtenerMasa() * dx;
+            aceleraciones[i].y += factorG * planetas[j].obtenerMasa() * dy;
+            aceleraciones[j].x -= factorG * planetas[i].obtenerMasa() * dx;
+            aceleraciones[j].y -= factorG * planetas[i].obtenerMasa() * dy;
         }
     }
 }
@@ -221,7 +227,7 @@ bool Simulador::avanzar() {
         return false;
     }
 
-    // Primero se obtienen todas las posiciones nuevas.
+    // Verlet necesita las posiciones de todos antes de calcular la nueva gravedad.
     Vector2D nuevasPosiciones[MAX_PLANETAS];
     Vector2D nuevasAceleraciones[MAX_PLANETAS];
     for (int i = 0; i < cantidad; ++i) {
@@ -231,13 +237,13 @@ bool Simulador::avanzar() {
         nuevasPosiciones[i].y = cuerpo.obtenerPosicion().y + cuerpo.obtenerVelocidad().y * PASO
                                + 0.5 * cuerpo.obtenerAceleracion().y * PASO * PASO;
     }
-    // Se conserva el último estado válido si el nuevo paso cruza un umbral.
+    // Detenemos el paso si dos cuerpos se acercan demasiado.
     encuentro = detectarEncuentro(nuevasPosiciones);
     if (encuentro.detectado()) {
         return false;
     }
 
-    // Las aceleraciones nuevas usan simultaneamente esas posiciones.
+    // Calculamos la gravedad con todas las posiciones actualizadas.
     calcularAceleraciones(nuevasPosiciones, nuevasAceleraciones);
     for (int i = 0; i < cantidad; ++i) {
         CuerpoCeleste& cuerpo = planetas[i];
@@ -281,7 +287,7 @@ void Simulador::retirarFueraDelDominio() {
         limite = LIMITE_DOMINIO;
     }
     int activos = 0;
-    // Conservamos una copia de cada planeta que cruza el dominio para exportarla.
+    // Los planetas que salen dejan de ejercer gravedad sobre el sistema.
     for (int i = 0; i < cantidad; ++i) {
         if (modulo(planetas[i].obtenerPosicion()) > limite) {
             planetas[i].desactivar();
@@ -292,7 +298,7 @@ void Simulador::retirarFueraDelDominio() {
     }
     cantidad = activos;
     if (cantidadSalidas > 0 && cantidad > 0) {
-        // El siguiente paso comienza con la gravedad del conjunto aún activo.
+        // Recalculamos la gravedad sin los planetas retirados.
         actualizarAceleraciones();
     }
 }
@@ -310,17 +316,19 @@ void guardarEstado(Ejecucion& ejecucion) {
     Simulador& simulador = ejecucion.simulador;
     if (ejecucion.ultimoPaso == simulador.obtenerPasos()) return;
 
-    // Guardamos los planetas activos y los que salieron durante este paso.
     for (int i = 0; i < simulador.obtenerCantidad() + simulador.obtenerCantidadSalidas(); ++i) {
         const CuerpoCeleste* cuerpo;
-        if (i < simulador.obtenerCantidad()) cuerpo = &simulador.obtenerPlaneta(i);
-        else cuerpo = &simulador.obtenerSalida(i - simulador.obtenerCantidad());
-        Vector2D p = cuerpo->obtenerPosicion();
-        Vector2D v = cuerpo->obtenerVelocidad();
-        Vector2D a = cuerpo->obtenerAceleracion();
+        if (i < simulador.obtenerCantidad()) {
+            cuerpo = &simulador.obtenerPlaneta(i);
+        } else {
+            cuerpo = &simulador.obtenerSalida(i - simulador.obtenerCantidad());
+        }
+        Vector2D pos = cuerpo->obtenerPosicion();
+        Vector2D vel = cuerpo->obtenerVelocidad();
+        Vector2D acel = cuerpo->obtenerAceleracion();
         ejecucion.datos << simulador.obtenerTiempo() << ',' << cuerpo->obtenerId() << ',' << cuerpo->obtenerMasa() << ','
-                        << p.x << ',' << p.y << ',' << v.x << ',' << v.y << ','
-                        << modulo(v) << ',' << a.x << ',' << a.y << ',';
+                        << pos.x << ',' << pos.y << ',' << vel.x << ',' << vel.y << ','
+                        << modulo(vel) << ',' << acel.x << ',' << acel.y << ',';
         if (cuerpo->estaActivo()) {
             ejecucion.datos << "activo\n";
         } else {

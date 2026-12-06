@@ -95,6 +95,7 @@ private:
     void actualizarAceleraciones();
     Encuentro detectarEncuentro(const Vector2D posiciones[]) const;
     void retirarFueraDelDominio();
+
     CuerpoCeleste* planetas;
     CuerpoCeleste estrella;
     CuerpoCeleste salidas[MAX_PLANETAS];
@@ -115,12 +116,13 @@ public:
     const CuerpoCeleste& obtenerEstrella() const {
         return estrella;
     }
-    const CuerpoCeleste& obtenerPlaneta(int i) const {
-        return planetas[i];
+    const CuerpoCeleste& obtenerPlaneta(int indice) const {
+        return planetas[indice];
     }
-    const CuerpoCeleste& obtenerSalida(int i) const {
-        return salidas[i];
+    const CuerpoCeleste& obtenerSalida(int indice) const {
+        return salidas[indice];
     }
+
     int obtenerCantidad() const {
         return cantidad;
     }
