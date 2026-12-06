@@ -1,70 +1,64 @@
-# Reporte de la refactorización final
+# Reporte de revisión final
 
-## Versión conservada
+## Respaldo y alcance
 
-Antes de editar se revisaron las fuentes y `git status`. La versión funcional previa quedó en la rama Git `codex/version-funcional-previa`, confirmación `9c8af02`. La refactorización está en `codex/refactorizacion-final`. Las carpetas y ZIP no rastreados que ya existían se dejaron intactos.
+Se revisó `git status` antes de editar. La última versión funcional estaba en `253a349`; la modificación pendiente de `fisica.cpp` se examinó y se conservó en la rama `codex/pre-revision-final`, confirmación `95e4e93`. Los archivos fuente de esta revisión están en `codex/revision-final`. Los ZIP, carpetas y diagramas no rastreados que ya existían se dejaron intactos.
 
-## Simplificaciones
+Se mantuvieron la estrella fija, la gravedad entre planetas y con el Sol, las condiciones iniciales, Velocity Verlet de 3 600 s, la ventana SFML y el CSV. Los intervalos manuales siguen siendo 0,5–3 UMS, 2–5 planetas, 0–150 UMT y 0,2–5 UA.
 
-| Antes | Ahora |
+## Organización y simplificaciones
+
+| Componente | Responsabilidad final |
 |---|---|
-| Entrada y captura de teclas de terminal con código específico de Windows/POSIX | Menú de tres opciones con `getline`; teclas de simulación capturadas por SFML en la propia ventana |
-| `mt19937`, distribuciones, `shuffle`, `optional`, `string_view`, `from_chars` y callback `std::function` | `srand(semilla)`, `rand()`, funciones convencionales, estructuras y arreglos |
-| Motor, exportación y entrada dentro de `main.cpp` | `main.cpp` para entrada; `fisica.cpp` para física y exportación; `visualizacion.cpp` para gráficos |
-| Diez planetas manuales y valores amplios | De 2 a 5 planetas; rangos físicos pedidos para el ejercicio |
-| Multiplicador 1000× | Solo 0,1× a 10× |
+| `main.cpp` | Menú, lectura, validación y arranque del modo gráfico o numérico |
+| `simulador.hpp` y `fisica.cpp` | Constantes SI, cuerpos, condiciones iniciales, gravedad, integración, encuentros y dominio |
+| `exportacion.hpp` y `exportacion.cpp` | Carpetas nuevas, CSV, bitácora y coordinación de las muestras |
+| `visualizacion.hpp` y `visualizacion.cpp` | Ventana SFML, cámara, estelas, controles y ritmo de ejecución |
 
-El arreglo de planetas usa memoria dinámica con `new[]` y `delete[]`. No se usa `std::vector`. Las ecuaciones de aceleración y Velocity Verlet aparecen como operaciones algebraicas por componentes. Se mantiene la detección de cruces de umbral dentro de cada paso para evitar evaluar una singularidad gravitatoria. La visualización existente se conservó salvo la conexión directa de los controles SFML y la reducción del arreglo al máximo solar de nueve cuerpos.
+Se eliminó del motor la creación de carpetas y la escritura de archivos. El constructor, destructor y métodos de `CuerpoCeleste` y `Simulador` se agruparon con el modelo físico. Se quitaron los separadores decorativos. Se sustituyeron `cruceUmbral` y `considerarEncuentro`, que calculaban una fracción de cruce, por `distanciaMinima`: se proyecta el origen sobre el segmento de separación relativa y se comprueba el umbral. La prueba sigue detectando un acercamiento que ocurra entre los extremos del paso, sin afirmar un instante exacto. Se conservaron `abrirArchivo` y `guardarCuerpo` porque resuelven, respectivamente, la apertura uniforme de dos archivos y la escritura de cada fila CSV. `Ejecucion` continúa coordinando física y muestras para evitar duplicar esa lógica en terminal y ventana.
+
+Las velocidades de 0,1×, 2×, 5× y 10× se retiraron. Solo quedan **1×** y **100×**, seleccionables con 1 y 2. Ambos factores alteran la cantidad de pasos por segundo real; `PASO` sigue fijo en 3 600 s. S y Esc cierran correctamente. El renderizado de cuerpos, estelas, cámara y texto no se reescribió.
+
+## Tabla de líneas
+
+Líneas físicas, incluidos comentarios y líneas en blanco. «Antes» corresponde al respaldo `95e4e93`.
+
+| Archivo | Antes | Ahora |
+|---|---:|---:|
+| `main.cpp` | 167 | 167 |
+| `simulador.hpp` | 151 | 117 |
+| `fisica.cpp` | 424 | 264 |
+| `exportacion.hpp` | 0 | 36 |
+| `exportacion.cpp` | 0 | 151 |
+| `visualizacion.hpp` | 14 | 14 |
+| `visualizacion.cpp` | 382 | 383 |
+| `CMakeLists.txt` | 37 | 37 |
+| **Total** | **1 175** | **1 169** |
+
+La reducción de líneas es pequeña porque el objetivo fue hacer visibles las responsabilidades y conservar las ecuaciones. No se quitaron comprobaciones para alcanzar una cifra.
 
 ## Pruebas ejecutadas
 
-| Prueba | Resultado |
+| Comprobación | Resultado |
 |---|---|
-| Compilación gráfica y numérica en Windows, CMake + GCC UCRT64 | Correctas, sin errores de compilación |
-| Sistema ligero: 0,1 / 1 / 0,3 UMT a 0,7 / 1,5 / 3 UA; semilla 42 | 4 000 pasos de 3 600 s sin incidente |
-| Sistema masivo: tres cuerpos de 150 UMT a 0,5 / 0,53 / 0,56 UA; semilla 42 | Encuentro cercano entre ID 1 y 2; último estado válido en el paso 78 |
-| Misma semilla, masas y radios | `planetas.txt` idéntico byte a byte en dos ejecuciones de 243 pasos |
-| Entradas inválidas | Menú, masa estelar, cantidad, masas/radios y argumentos inválidos rechazados y, cuando corresponde, solicitados de nuevo |
-| Ventana SFML | Abre; Espacio pausa/reanuda; R crea una nueva ejecución con reinicio; N vuelve al menú; Esc cierra y registra el motivo |
-| Exportación | Cabecera CSV, finitud, rapidez, orden `(tiempo, ID)`, muestra inicial, cada 120 pasos y final, motivos en `ejecucion.txt` |
-| Física | Aceleraciones contrastadas con cálculo independiente; tangencia y rango de `e` inicial; posición y velocidad del primer paso verificadas con las ecuaciones de Verlet |
-| Perfil solar | Nueve cuerpos exportados; configuración identificada como Sistema Solar |
-| Memoria dinámica | `pruebas/memoria.cpp` compilada con MSVC Debug CRT: 2 a 5 planetas y perfil solar, sin bloques residuales |
+| Compilación completa con CMake, GCC UCRT64, SFML 3.1.0 y variante numérica | Ambas correctas |
+| Apertura real de ventana SFML; teclas 1, 2, Espacio, R, N, S y Esc | Correctas; en una medición de 0,5 s hubo 114 pasos a 1× y 11 541 a 100×, sin cambiar el paso físico |
+| Reinicio con la misma semilla | Las filas iniciales de los nueve cuerpos solares fueron idénticas en ambas ejecuciones |
+| Menú manual, perfil solar y entradas inválidas | Comprobados; los valores fuera de rango se rechazaron |
+| Sistema ligero: 0,1/1/0,3 UMT a 0,7/1,5/3 UA; semilla 42 | 4 000 pasos sin incidente |
+| Sistema masivo: tres cuerpos de 150 UMT a 0,5/0,53/0,56 UA; semilla 42 | Encuentro cercano entre ID 1 y 2, último estado válido en el paso 78 |
+| CSV y bitácora | Orden por tiempo e ID, rapidez coherente, muestra inicial, periódica y final, archivos no sobrescritos |
+| Gravedad y Velocity Verlet | Aceleraciones contrastadas independientemente; posiciones y velocidades del primer paso verificadas |
+| Cruce geométrico y memoria con MSVC Debug CRT | Se detectó un cruce entre extremos separados; arreglo de 2 a 5 planetas y perfil solar sin bloques residuales |
 
-La comparación independiente de paso temporal parte del **mismo CSV inicial** para dos planetas ligeros durante 100 días. El ejecutable final conserva 3 600 s. El script de prueba reproduce exactamente su resultado con ese paso y calcula además 1 800 s y 900 s:
+Una prueba independiente partió del mismo CSV inicial y calculó un escenario ligero durante 100 días con pasos de 3 600, 1 800 y 900 s. El cálculo independiente de 3 600 s coincidió con el ejecutable. La diferencia máxima entre 3 600 y 1 800 s fue **136 103 m**; frente a 900 s, las diferencias fueron **170 129 m** y **34 026 m**, respectivamente. El ejecutable final no usa 1 800 ni 900 s.
 
-| Comparación | Máxima diferencia de posición |
-|---|---:|
-| 3 600 s frente a 1 800 s | 136 103 m |
-| 3 600 s frente a 900 s | 170 129 m |
-| 1 800 s frente a 900 s | 34 026 m |
+Los comandos reproducibles están en `README.md`; los scripts son `pruebas/validar.py`, `pruebas/comparar_pasos.py`, `pruebas/ventana.py` y `pruebas/memoria.cpp`.
 
-El resultado de 1 800 s está más cerca del cálculo de referencia de 900 s para este caso. La comparación no demuestra exactitud absoluta frente a una efeméride real. Los scripts son `pruebas/validar.py`, `pruebas/comparar_pasos.py` y `pruebas/ventana.py`.
+## Limitaciones
 
-## Límites físicos y numéricos
-
-**Inestabilidad física:** un sistema con planetas masivos y próximos puede intercambiar energía orbital mediante perturbaciones mutuas y producir encuentros o expulsiones aun con integración exacta. No se fuerza una órbita estable ni circular.
-
-**Error numérico:** un paso fijo de 3 600 s aproxima una trayectoria continua. Cerca de un encuentro, la aceleración cambia rápidamente y ese paso puede ser insuficiente. Velocity Verlet es de segundo orden, pero el umbral de encuentro conserva el último estado válido antes de una zona de fuerza muy grande. La comparación de pasos cuantifica sensibilidad en un escenario, no cubre todos los sistemas.
-
-**Límites artificiales:** 0,06 UA con el Sol y 0,03 UA entre planetas son barreras de seguridad numérica, no radios físicos. El dominio de 15 UA manual y 60 UA solar elimina cuerpos del cálculo; una salida del dominio no equivale necesariamente a una órbita físicamente no ligada. El modelo también fija la estrella, proyecta el movimiento a 2D y omite otras fuerzas.
-
-## Cantidad de líneas
-
-Líneas físicas, incluidos comentarios y líneas en blanco, medidas al terminar la refactorización:
-
-| Archivo | Líneas |
-|---|---:|
-| `main.cpp` | 167 |
-| `fisica.cpp` | 429 |
-| `simulador.hpp` | 151 |
-| `visualizacion.cpp` | 382 |
-| `visualizacion.hpp` | 14 |
-| `CMakeLists.txt` | 37 |
-| **Total de estos archivos** | **1 180** |
-
-La cantidad de líneas no se usó como criterio de corrección. `visualizacion.cpp` concentra más líneas porque SFML necesita gestionar cámara, eventos, texto, estelas y dibujo.
+Un sistema de cuerpos masivos cercanos puede sufrir encuentros por su propia dinámica física. El error numérico aumenta cerca de interacciones fuertes porque el paso es fijo. Los umbrales de 0,06 UA con la estrella y 0,03 UA entre planetas, además del dominio de 15 UA manual y 60 UA solar, son decisiones numéricas artificiales, no radios físicos. La distancia mínima se estima sobre un segmento lineal del paso, no sobre la trayectoria continua exacta. El modelo es plano, fija la estrella y omite fuerzas distintas de la gravedad newtoniana. La exactitud astronómica de los datos del perfil solar no se volvió a contrastar en esta revisión.
 
 ## Asistencia de IA
 
-La **sección gráfica fue desarrollada mediante IA**. También se usó asistencia de IA para refactorizar el motor, el menú, la exportación, las pruebas y la documentación. Los requisitos y prioridades físicas fueron especificados por el usuario; se verificaron los comportamientos descritos mediante compilación y ejecución. La atribución no sustituye la revisión y comprensión del equipo que presentará el proyecto.
+La sección gráfica se desarrolló con asistencia de inteligencia artificial y está identificada en `visualizacion.cpp` y `README.md`. También hubo asistencia de IA en la revisión, reorganización y pruebas del modelo físico y la exportación, así como en esta documentación. El equipo debe comprender y poder explicar el código y los resultados durante la sustentación.

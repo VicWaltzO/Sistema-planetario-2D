@@ -36,7 +36,7 @@ La opción 2 carga los ocho planetas y Plutón del perfil solar ya incluido en e
 
 ## Controles de la ventana
 
-Haz clic en la ventana para usar el teclado. **Espacio** pausa o reanuda; **R** reinicia la misma configuración y la misma semilla; **N** cierra la ventana y vuelve al menú; **Esc** guarda y sale. Las teclas **1–5** eligen 0,1×, 1×, 2×, 5× y 10×. La ventana usa **Q/E** para alejar/acercar y arrastre con el botón izquierdo para mover la cámara. El zoom también modifica el tamaño visible de los cuerpos. Los tamaños y colores son ilustrativos, no proporcionales a los radios físicos.
+Haz clic en la ventana para usar el teclado. **Espacio** pausa o reanuda; **R** reinicia la misma configuración y la misma semilla; **N** cierra la ventana y vuelve al menú; **S** o **Esc** guarda y sale. **1** elige velocidad ×1 y **2** elige ×100. El factor cambia los pasos calculados por segundo real; cada paso físico sigue midiendo 3 600 s. La ventana usa **Q/E** para alejar/acercar y arrastre con el botón izquierdo para mover la cámara. El zoom también modifica el tamaño visible de los cuerpos. Los tamaños y colores son ilustrativos, no proporcionales a los radios físicos.
 
 ## Modelo físico
 
@@ -52,7 +52,7 @@ Primero se calculan las posiciones nuevas de **todos** los cuerpos; después, to
 
 En los sistemas manuales, `srand(semilla)` permite repetir ángulos y velocidades iniciales con el mismo ejecutable. Cada ángulo se sortea; la rapidez inicial se calcula con `sqrt(G·M·(1 ± e)/r)`, donde `e` se sortea entre 0,02 y 0,08 y el signo también se sortea. El vector velocidad es `(-sen(ángulo), cos(ángulo))` multiplicado por esa rapidez: estrictamente perpendicular al radio inicial. Esta `e` es una **referencia kepleriana de arranque**, no la excentricidad garantizada después de las perturbaciones mutuas. El integrador deja evolucionar libremente las órbitas.
 
-El programa detiene una integración al detectar una separación menor que **0,06 UA** con la estrella o **0,03 UA** entre planetas. Revisa el segmento de movimiento relativo dentro de cada paso y conserva el último estado válido. Son **límites numéricos de seguridad**, no radios físicos. Un planeta que sobrepasa 15 UA en modo manual o 60 UA en el perfil solar se elimina; si salen todos, termina la simulación. La estrella fija, el modelo plano, los umbrales y los límites de dominio restringen la fidelidad física. Los sistemas de planetas masivos y cercanos pueden ser físicamente inestables; un paso demasiado grande también puede introducir error numérico. No se corrigen las órbitas para que parezcan estables.
+El programa detiene una integración al detectar una separación menor que **0,06 UA** con la estrella o **0,03 UA** entre planetas. Calcula la menor distancia sobre el segmento de movimiento relativo aproximado durante el paso y conserva el último estado válido; no pretende calcular el instante exacto del cruce. Son **límites numéricos de seguridad**, no radios físicos. Un planeta que sobrepasa 15 UA en modo manual o 60 UA en el perfil solar se elimina; si salen todos, termina la simulación. La estrella fija, el modelo plano, los umbrales y los límites de dominio restringen la fidelidad física. Los sistemas de planetas masivos y cercanos pueden ser físicamente inestables; un paso demasiado grande también puede introducir error numérico. No se corrigen las órbitas para que parezcan estables.
 
 ## Resultados y pruebas
 
@@ -66,7 +66,7 @@ python pruebas\comparar_pasos.py build-numerico\SimuladorGravitatorio.exe
 python pruebas\ventana.py build-e0\SimuladorGravitatorio.exe
 ```
 
-La comparación de 1 800 s está en un script **separado**; el ejecutable final conserva 3 600 s. Consulta [UML.md](UML.md) y [REPORTE.md](REPORTE.md) para la estructura, los resultados y las limitaciones.
+La comparación de 1 800 s está en un script **separado**; el ejecutable final conserva 3 600 s. `main.cpp` contiene el menú, `simulador.hpp` y `fisica.cpp` contienen el modelo, `exportacion.hpp/.cpp` guardan los resultados y `visualizacion.hpp/.cpp` muestran la ventana. `Ejecucion`, declarada junto a la exportación, coordina cuándo se registra cada paso. Consulta [UML.md](UML.md) y [REPORTE.md](REPORTE.md) para la estructura, los resultados y las limitaciones.
 
 ## Asistencia de IA
 

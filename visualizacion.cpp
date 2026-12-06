@@ -1,4 +1,6 @@
+// Visualizacion SFML desarrollada con asistencia de inteligencia artificial.
 #include "visualizacion.hpp"
+#include "exportacion.hpp"
 
 #include <SFML/Graphics.hpp>
 
@@ -6,6 +8,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -256,14 +259,12 @@ Entrada Ventana::procesarEventos() {
         using Tecla = sf::Keyboard::Key;
         switch (tecla->code) {
             case Tecla::Escape: return {Accion::Cerrar};
+            case Tecla::S: return {Accion::Cerrar};
             case Tecla::Space: return {Accion::Pausa};
             case Tecla::R: return {Accion::Reiniciar};
             case Tecla::N: return {Accion::NuevoSistema};
-            case Tecla::Num1: return {Accion::CambiarVelocidad, 0.1};
-            case Tecla::Num2: return {Accion::CambiarVelocidad, 1.0};
-            case Tecla::Num3: return {Accion::CambiarVelocidad, 2.0};
-            case Tecla::Num4: return {Accion::CambiarVelocidad, 5.0};
-            case Tecla::Num5: return {Accion::CambiarVelocidad, 10.0};
+            case Tecla::Num1: return {Accion::CambiarVelocidad, 1.0};
+            case Tecla::Num2: return {Accion::CambiarVelocidad, 100.0};
             case Tecla::Q: camara_.zoom(1.0f / 1.2f); break;
             case Tecla::E: camara_.zoom(1.2f); break;
             default: break;

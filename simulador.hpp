@@ -1,13 +1,15 @@
 #pragma once
 
-#include <filesystem>
-#include <fstream>
-
 inline constexpr double UA = 1.495978707e11;
 inline constexpr double DIA = 86400.0;
 inline constexpr double PASO = 3600.0;
+inline constexpr double G = 6.67430e-11;
 inline constexpr double MASA_SOL = 1.98847e30;
 inline constexpr double MASA_TIERRA = 5.9722e24;
+inline constexpr double LIMITE_ESTRELLA = 0.06 * UA;
+inline constexpr double LIMITE_PLANETAS = 0.03 * UA;
+inline constexpr double LIMITE_DOMINIO = 15.0 * UA;
+inline constexpr double LIMITE_DOMINIO_SOLAR = 60.0 * UA;
 inline constexpr int MAX_PLANETAS = 9;  // Ocho planetas y Pluton en el perfil solar.
 inline constexpr int MAX_PLANETAS_MANUALES = 5;
 inline constexpr int PASOS_POR_SEGUNDO_REAL = 240;
@@ -17,6 +19,7 @@ struct Vector2D {
     double x = 0.0;
     double y = 0.0;
 };
+double modulo(Vector2D vector);
 
 enum class Categoria { Estrella, Planeta };
 
@@ -36,25 +39,23 @@ struct ConfiguracionSistema {
 
 class CuerpoCeleste {
 public:
-    CuerpoCeleste() = default;
+    CuerpoCeleste();
     CuerpoCeleste(int id, Categoria categoria, double masa, Vector2D posicion, Vector2D velocidad,
-                  const char* nombre = nullptr)
-        : id_(id), nombre_(nombre ? nombre : NOMBRES[id]), categoria_(categoria), masa_(masa),
-          posicion_(posicion), velocidad_(velocidad), activo_(true) {}
+                  const char* nombre = nullptr);
 
-    int id() const { return id_; }
-    const char* nombre() const { return nombre_; }
-    Categoria categoria() const { return categoria_; }
-    double masa() const { return masa_; }
-    Vector2D posicion() const { return posicion_; }
-    Vector2D velocidad() const { return velocidad_; }
-    Vector2D aceleracion() const { return aceleracion_; }
-    bool activo() const { return activo_; }
+    int id() const;
+    const char* nombre() const;
+    Categoria categoria() const;
+    double masa() const;
+    Vector2D posicion() const;
+    Vector2D velocidad() const;
+    Vector2D aceleracion() const;
+    bool activo() const;
 
-    void actualizarPosicion(Vector2D posicion) { posicion_ = posicion; }
-    void actualizarVelocidad(Vector2D velocidad) { velocidad_ = velocidad; }
-    void actualizarAceleracion(Vector2D aceleracion) { aceleracion_ = aceleracion; }
-    void desactivar() { activo_ = false; }
+    void actualizarPosicion(Vector2D posicion);
+    void actualizarVelocidad(Vector2D velocidad);
+    void actualizarAceleracion(Vector2D aceleracion);
+    void desactivar();
 
 private:
     int id_ = 0;
@@ -71,20 +72,14 @@ struct Encuentro {
     int id1 = 0;
     int id2 = 0;
     double distancia = 0.0;
-    double fraccionCruce = 0.0;
-    double fraccionMinima = 0.0;
 
     bool detectado() const { return id1 != 0; }
 };
 
-// =====================================================
-// SIMULADOR: GRAVEDAD, VELOCITY VERLET Y CONTROL DE CUERPOS
-// =====================================================
-
 class Simulador {
 public:
-    Simulador() : planetas_(new CuerpoCeleste[MAX_PLANETAS]) {}
-    ~Simulador() { delete[] planetas_; }
+    Simulador();
+    ~Simulador();
     Simulador(const Simulador&) = delete;
     Simulador& operator=(const Simulador&) = delete;
 
@@ -119,33 +114,4 @@ private:
     bool sistemaSolar_ = false;
     long long pasos_ = 0;
     Encuentro encuentro_;
-};
-
-class Exportacion {
-public:
-    void iniciar(const Simulador& simulador);
-    void guardarEstado(const Simulador& simulador);
-    void registrarSalida(const CuerpoCeleste& cuerpo, long long paso);
-    void registrarEncuentro(const Simulador& simulador);
-    void finalizar(const Simulador& simulador, const char* motivo);
-
-private:
-    void guardarCuerpo(const CuerpoCeleste& cuerpo, long long paso);
-
-    std::filesystem::path carpeta_;
-    std::fstream datos_;
-    std::fstream bitacora_;
-    long long ultimoPaso_ = -1;
-};
-
-class Ejecucion {
-public:
-    void iniciar(const ConfiguracionSistema& configuracion);
-    bool avanzar();
-    void finalizar(const char* motivo);
-    const Simulador& simulador() const { return simulador_; }
-
-private:
-    Simulador simulador_;
-    Exportacion exportacion_;
 };

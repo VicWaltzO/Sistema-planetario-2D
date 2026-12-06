@@ -1,4 +1,4 @@
-#include "simulador.hpp"
+#include "exportacion.hpp"
 
 #ifdef SIMULADOR_CON_SFML
 #include "visualizacion.hpp"

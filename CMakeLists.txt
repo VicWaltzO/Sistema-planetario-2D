@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(SimuladorGravitatorio main.cpp fisica.cpp)
+add_executable(SimuladorGravitatorio main.cpp fisica.cpp exportacion.cpp)
 if(MSVC)
     target_compile_options(SimuladorGravitatorio PRIVATE /W4 /utf-8)
 else()

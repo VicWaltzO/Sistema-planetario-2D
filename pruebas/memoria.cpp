@@ -1,5 +1,6 @@
 // Prueba separada para la CRT de depuración de MSVC en Windows.
 #include <crtdbg.h>
+#include <iostream>
 
 #include "../fisica.cpp"
 
@@ -40,6 +41,13 @@ bool probarArreglo() {
 }
 
 int main() {
+    const Vector2D inicio = {2.0 * LIMITE_PLANETAS, 0.0};
+    const Vector2D fin = {-2.0 * LIMITE_PLANETAS, 0.0};
+    if (distanciaMinima(inicio, fin) >= LIMITE_PLANETAS ||
+        modulo(inicio) <= LIMITE_PLANETAS || modulo(fin) <= LIMITE_PLANETAS) {
+        cerr << "No se detecto el cruce entre extremos separados.\n";
+        return EXIT_FAILURE;
+    }
     _CrtMemState antes{}, despues{}, diferencia{};
     _CrtMemCheckpoint(&antes);
     const bool arregloValido = probarArreglo();
