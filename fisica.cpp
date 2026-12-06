@@ -30,16 +30,11 @@ const char* const NOMBRES[] = {
     "Planeta 6", "Planeta 7", "Planeta 8", "Planeta 9"
 };
 
-// =====================================================
 // OPERACIONES VECTORIALES
-// =====================================================
 
 double modulo(Vector2D v) { return sqrt(v.x * v.x + v.y * v.y); }
 
-// =====================================================
 // CUERPO CELESTE E INCIDENTES
-// =====================================================
-
 // Interpola la separación relativa entre los extremos del paso.
 bool cruceUmbral(double x, double y, double finX, double finY, double limite,
                  double& cruce, double& minima, double& fraccionMinima) {
