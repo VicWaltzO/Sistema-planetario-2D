@@ -1,57 +1,64 @@
-# Reporte de consolidación
+# Reporte de simplificación académica definitiva
 
-## Punto de partida y respaldo
+## Respaldo y alcance
 
-Se revisó Git antes de editar: la rama `codex/revision-final` estaba en `86da2e6` y no tenía cambios rastreados pendientes. La versión funcional completa sigue en ese commit. La consolidación se realizó en `codex/consolidacion-final`; los ZIP y carpetas no rastreados del usuario quedaron intactos.
+Antes de editar se revisó Git: la versión funcional está en el commit `76ce579` de `codex/consolidacion-final`. El trabajo actual se hizo en `codex/simplificacion-academica-definitiva`; las carpetas y ZIP no rastreados del usuario no se tocaron. Solo `main.cpp` y `simulador.hpp` contienen código académico. `visualizacion.cpp/.hpp` siguen separados y el dibujo se adaptó solo a los nuevos getters y a los retornos de las funciones de ejecución.
 
-## Líneas anteriores y posteriores
+## Cambios concretos
 
-Líneas físicas, incluidos comentarios y espacios en blanco. «Antes» corresponde a `86da2e6`.
+| Tipo | Antes | Ahora |
+|---|---|---|
+| Bibliotecas académicas eliminadas | `<filesystem>`, `<stdexcept>`, `<limits>` | No se incluyen |
+| Biblioteca adicional conservada | `<sstream>` | `istringstream` verifica la línea completa, en especial `masa distancia`, y rechaza texto sobrante |
+| Entrada principal | `argc`, `argv`, `Opciones`, `leerNatural`, `leerOpciones`, menú con tres entradas | `int main()` y menú 1/2/3/0; `leerEntero` y `leerNumero` con bucles y fin de entrada controlado |
+| Errores académicos | `throw`, `try/catch` y excepciones de archivos | Condicionales y retornos `bool`; se comprueba apertura, escritura y `flush` |
+| Archivos | Carpetas creadas con `filesystem`, `fstream`, precisión de 16 cifras | Pares planos numerados con `ofstream`, `setprecision(10)` y apertura en modo añadir |
+| Estado de cuerpos | `CuerpoCeleste` como `struct` con campos públicos | Clase con campos privados, constructores y getters; métodos de actualización necesarios |
+| Colecciones auxiliares | Arreglo de punteros por ID al exportar | Bucles sencillos para cada ID, sin arreglo auxiliar |
+| Fórmulas | `hypot` | `sqrt(x*x+y*y)` explícito |
+| Constantes y comprobaciones | `inline constexpr`, `static_assert` | `const`; se quitó la aserción redundante de la tabla Solar |
+| Clases conservadas | `Simulador`; `CuerpoCeleste` era estructura | `Simulador` y `CuerpoCeleste`, con encapsulamiento y composición, sin herencia |
 
-| Archivo | Antes | Después |
-|---|---:|---:|
-| `main.cpp` | 167 | 518 |
-| `simulador.hpp` | 117 | 110 |
-| `fisica.cpp` | 264 | 0 |
-| `exportacion.hpp` | 36 | 0 |
-| `exportacion.cpp` | 151 | 0 |
-| `visualizacion.cpp` | 383 | 382 |
-| `visualizacion.hpp` | 14 | 14 |
-| `CMakeLists.txt` | 37 | 37 |
-| **Total** | **1 169** | **1 061** |
+El motor conserva `new[]`, `delete[]`, prohibición de copia de `Simulador`, `double`, `rand()/srand()`, `isfinite`, gravitación 2D planeta–Sol y planeta–planeta, estrella fija, Velocity Verlet de 3600 s, encuentros y retiro del dominio. No se usó `std::vector`, lambda ni plantillas propias. La opción 3 permite semilla y cantidad de pasos sin gráficos. La física no se ajustó para mejorar la apariencia visual.
 
-Los tres archivos retirados tenían **451 líneas**; `main.cpp` aumentó **351** al absorber las operaciones necesarias. La reducción neta del proyecto es **108 líneas**. Contando solo el código académico de `main.cpp` y `simulador.hpp`, se pasó de **735** a **628 líneas**: una reducción real de **107**, además de la redistribución. El intervalo orientativo de 380–500 líneas no se alcanzó; conservé la validación de entradas, el control de singularidades, la bitácora y el CSV para mantener la corrección y la posibilidad de reproducir experimentos.
+## Líneas físicas
 
-## Simplificaciones reales
+Contadas con líneas en blanco y comentarios, comparando con `76ce579`:
 
-- Se eliminaron la clase `Exportacion` y la clase coordinadora `Ejecucion`. Ahora `Ejecucion` es una estructura de cuatro datos, y funciones convencionales inician, avanzan, guardan y finalizan una corrida.
-- `CuerpoCeleste` pasó a ser una estructura de estado con un constructor. Se eliminaron sus getters, setters, la categoría duplicada y el método `desactivar`; `Simulador` conserva el encapsulamiento del arreglo dinámico.
-- Se eliminaron `abrirArchivo`, `guardarCuerpo`, `registrarSalida` y `registrarEncuentro` como funciones separadas. Sus operaciones breves quedaron junto al único flujo que las usa.
-- Se mantuvieron `calcularAceleraciones`, `detectarEncuentro` y `actualizarAceleraciones` porque expresan pasos físicos diferentes y evitan repetir fórmulas.
-- No se añadió código académico a `visualizacion.cpp`: solo se adaptaron las lecturas de los campos de `CuerpoCeleste` y las llamadas a las funciones de ejecución. El dibujo, la cámara, las estelas y los controles 1×/100× conservaron su comportamiento.
+| Archivo | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| `main.cpp` | 518 | 485 | −33 |
+| `simulador.hpp` | 110 | 120 | +10 |
+| **Académico total** | **628** | **605** | **−23** |
+| `visualizacion.cpp` | 382 | 383 | +1 |
+| `visualizacion.hpp` | 14 | 14 | 0 |
 
-`CMakeLists.txt` compila `main.cpp` y, en la variante gráfica, `visualizacion.cpp`. Ningún archivo `.cpp` se incluye con `#include`. El motor mantiene `new[]`/`delete[]`, Velocity Verlet, paso fijo de 3 600 s y `double`; no utiliza `std::vector`.
+La reducción de líneas es modesta. La simplificación principal es de conceptos y rutas de control: desaparecen el analizador de argumentos, la gestión de directorios y las excepciones explícitas. La meta orientativa de 300–380 líneas en `main.cpp` no se alcanzó; quitar fórmulas, validaciones o registros necesarios para cumplirla habría perjudicado la corrección y la legibilidad. `simulador.hpp` quedó en 120 líneas, dentro del intervalo orientativo.
 
-## Pruebas ejecutadas
+## Validación ejecutada
 
 | Prueba | Resultado |
 |---|---|
-| Compilación numérica y gráfica con GCC UCRT64, CMake y SFML 3.1.0 | Correctas |
-| Comparación con `86da2e6` de tres corridas con la misma semilla y entradas | CSV del sistema ligero, masivo y solar idénticos **byte a byte** |
-| Sistema ligero, semilla 42 | 4 000 pasos sin incidente |
-| Tres planetas de 150 UMT próximos, semilla 42 | Encuentro de ID 1 y 2; último estado válido en el paso 78 |
-| Aceleraciones, primera actualización Verlet, tangencia, rapidez, orden CSV y entradas inválidas | Comprobados con `pruebas/validar.py` |
-| Perfil solar, reinicio, nuevo sistema, pausa y cierre S/Esc | La ventana abrió y las teclas se verificaron con `pruebas/ventana.py` |
-| Velocidades reales de ejecución | En 0,5 s se observaron 114 pasos a 1× y 11 331 a 100×; `PASO` siguió en 3 600 s |
-| Memoria dinámica | MSVC Debug CRT, 2–5 planetas y perfil solar: sin bloques residuales |
-| Prueba independiente de paso temporal | En 100 días, diferencia máxima de 136 103 m entre 3 600 y 1 800 s; el ejecutable coincidió con la réplica de 3 600 s |
+| Compilación GCC UCRT64 con CMake, numérica y SFML 3.1.0 | Ambas correctas |
+| Sistema ligero, semilla 42 | 4000 pasos sin incidente |
+| Tres planetas de 150 UMT cercanos | Encuentro cercano registrado |
+| CSV y bitácora | Cabecera, orden tiempo/ID, muestra cada 120 pasos, final, archivos numerados y preservación del par previo |
+| Apertura fallida | Si los nombres esperados son directorios, se informa el error y el programa termina con código 1 |
+| Gravedad, tangencia, rapidez inicial y primera actualización Verlet | Correctas con tolerancia acorde a 10 decimales exportados |
+| Semilla repetida | CSV idénticos entre ejecuciones del mismo ejecutable |
+| Entradas inválidas y fin de entrada | Rechazo de semilla negativa/fuera de rango, pasos y masas/distancias inválidas; sin bucles infinitos |
+| Perfil Solar | Nueve cuerpos iniciales y bitácora correcta |
+| Ventana | Abre; pausa, R, N, S, Esc y velocidades 1×/100× verificadas |
+| Memoria dinámica | 100 ciclos con 2–5 planetas y perfil Solar; reservas y liberaciones de arreglos equilibradas |
+| Versión anterior frente a actual | Casos ligero, masivo y Solar: 12, 6 y 27 filas; desvío relativo máximo `4,23×10⁻¹¹` |
+| Paso temporal independiente a 100 días | 3600/1800 s difieren 136 103 m; frente a referencia de 900 s, errores de 170 129 m y 34 026 m |
 
-Los tres CSV de referencia se guardaron temporalmente fuera del repositorio durante la comparación. `pruebas/comparar_pasos.py` ejecuta la comparación temporal sin cambiar el programa final.
+Las pruebas están en `pruebas/validar.py`, `comparar_versiones.py`, `comparar_pasos.py`, `ventana.py` y `memoria.cpp`. La comparación temporal no altera el paso de 3600 s del ejecutable. El contador de memoria comprueba específicamente el equilibrio de `new[]`/`delete[]`; no sustituye un detector general de fugas. La exactitud astronómica de los datos del perfil Solar tampoco se volvió a validar contra JPL.
 
-## Límites físicos y pendientes
+## Interpretación física y límites
 
-Los sistemas masivos y próximos pueden presentar inestabilidad física. El paso fijo puede acumular error, sobre todo cerca de encuentros. La distancia mínima se estima sobre el segmento del paso; no calcula la trayectoria continua exacta. Los umbrales de 0,06 UA y 0,03 UA, y los dominios de 15 UA y 60 UA, son límites numéricos artificiales. La estrella permanece fija, el movimiento se restringe a 2D y no se incluyen fuerzas no gravitatorias. La exactitud astronómica de la tabla del perfil solar no se volvió a contrastar.
+Los planetas masivos y próximos se perturban más y pueden llegar a un encuentro físicamente inestable. El paso fijo de 3600 s introduce un error numérico que aumenta cuando la aceleración cambia rápido; la comparación con 1800 s permite estimar su efecto. Los umbrales de 0,06 y 0,03 UA y las fronteras de 15/60 UA son decisiones artificiales de seguridad y presentación. El encuentro se estima mediante el segmento relativo de un paso, no mediante la trayectoria continua exacta. La estrella no se mueve, el sistema es plano y no se consideran fuerzas no gravitatorias.
 
 ## Asistencia de IA
 
-El componente gráfico está identificado como desarrollado con asistencia de IA. También se utilizó asistencia de IA en esta consolidación, en las pruebas y en la documentación. El equipo debe comprender y poder explicar las ecuaciones y el flujo de datos durante la sustentación.
+La visualización SFML fue desarrollada con asistencia de IA. También hubo asistencia de IA en la simplificación del código académico, la adaptación de pruebas, la comparación numérica y esta documentación. Los requisitos y parámetros físicos fueron proporcionados por el proyecto; el equipo debe comprender y poder defender las ecuaciones y las decisiones de implementación.

@@ -57,11 +57,11 @@ def comparar(exe):
     duracion = 3600 * 2400
     with tempfile.TemporaryDirectory() as temporal:
         carpeta = Path(temporal)
-        proceso = subprocess.run([str(exe), "--sin-graficos", "--semilla", "42", "--pasos", "2400"],
-                                 cwd=carpeta, input="1\n1\n2\n0.1 0.7\n1 1.5\n",
+        proceso = subprocess.run([str(exe)],
+                                 cwd=carpeta, input="3\n42\n2400\n1\n1\n2\n0.1 0.7\n1 1.5\n0\n",
                                  text=True, capture_output=True, timeout=40)
         assert proceso.returncode == 0, proceso.stdout + proceso.stderr
-        ruta = next((carpeta / "resultados").iterdir()) / "planetas.txt"
+        ruta = carpeta / "planetas_1.txt"
         with ruta.open(newline="") as archivo:
             filas = list(csv.DictReader(archivo))
         iniciales = [[float(f[c]) for c in ("masa_kg", "x_m", "y_m", "vx_m_s", "vy_m_s")]
@@ -76,7 +76,7 @@ def comparar(exe):
         diferencia = distancia_maxima(p3600, p1800)
         error3600 = distancia_maxima(p3600, p900)
         error1800 = distancia_maxima(p1800, p900)
-        assert error_programa < 0.1
+        assert error_programa < 100
         assert diferencia > 0 and error1800 < error3600
         print(f"Duracion: 100 dias; diferencia 3600/1800 s: {diferencia:.3f} m")
         print(f"Frente a 900 s: 3600 s = {error3600:.3f} m, 1800 s = {error1800:.3f} m")

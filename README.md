@@ -1,73 +1,71 @@
 # Simulador gravitatorio planetario 2D
 
-Proyecto para Fundamentos de Programación en Física. El programa integra el movimiento de planetas en dos dimensiones alrededor de una estrella fija. Conserva la atracción entre planetas, muestra una ventana SFML y exporta datos en unidades del Sistema Internacional.
+Proyecto de Fundamentos de Programación para Física. `main.cpp` y `simulador.hpp` contienen la física, el menú y la exportación. `visualizacion.cpp` y `visualizacion.hpp` contienen la ventana SFML; no se añadieron otros archivos académicos.
 
-## Compilación en Windows
+## Compilación y ejecución en Windows
 
-Se necesitan CMake, Ninja, GCC de MSYS2 UCRT64 y SFML 3.1.0. CMake descarga SFML si no la encuentra en el sistema; la primera configuración puede tardar. Desde PowerShell:
+Desde PowerShell, con CMake, Ninja y GCC de MSYS2 UCRT64 instalados:
 
 ```powershell
 Set-Location "C:\Users\vicve\Documents\ChatGPT\trabajitos\SimuladorGravitatorio"
 $env:PATH = "C:\msys64\ucrt64\bin;$env:LOCALAPPDATA\Microsoft\WinGet\Links;$env:PATH"
 cmake -S . -B build-e0 -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release -DSIMULADOR_GRAFICO=ON
 cmake --build build-e0
-.\build-e0\SimuladorGravitatorio.exe --semilla 42
+.\build-e0\SimuladorGravitatorio.exe
 ```
 
-Para ejecutar solo el motor numérico:
+CMake usa SFML 3.1.0 instalada o la descarga durante la primera configuración. Para compilar sin ventana:
 
 ```powershell
 cmake -S . -B build-numerico -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release -DSIMULADOR_GRAFICO=OFF
 cmake --build build-numerico
-.\build-numerico\SimuladorGravitatorio.exe --sin-graficos --semilla 42 --pasos 8760
+.\build-numerico\SimuladorGravitatorio.exe
 ```
 
-`--ayuda` enumera los argumentos. `--pasos 0` exporta solo las condiciones iniciales. El programa muestra este menú:
+El ejecutable presenta este menú:
 
 ```text
 1. Configurar sistema planetario
 2. Simular el Sistema Solar
-3. Salir
+3. Experimento numerico sin graficos
+0. Salir
 ```
 
-En el modo manual se solicita la masa estelar entre **0,5 y 3 UMS**, la cantidad de planetas entre **2 y 5**, y luego una línea `masa distancia` por planeta. La masa planetaria puede estar entre **0 y 150 UMT**; la distancia inicial, entre **0,2 y 5 UA**. Usa punto decimal. Masa cero representa una partícula de prueba. El programa vuelve a pedir entradas fuera de esos rangos.
+La opción 3 pide una semilla entera, una cantidad de pasos de 0 a 1 000 000 y el tipo de sistema (manual o Solar). Esa semilla permite repetir el experimento con el mismo compilador y biblioteca C. La opción manual pide masa estelar de 0,5 a 3 UMS y entre 2 y 5 planetas. Para cada planeta se escriben **masa UMT y distancia UA en una misma línea**: 0 a 150 UMT y 0,2 a 5 UA. Se usa punto decimal; masa cero representa una partícula de prueba. Las entradas completas se comprueban con `istringstream`, pues debe rechazarse texto sobrante como `1 2 extra`. El fin de entrada termina el menú sin repetir preguntas indefinidamente.
 
-La opción 2 carga los ocho planetas y Plutón del perfil solar ya incluido en el proyecto. Usa una representación 2D de posiciones y velocidades heliocéntricas. La época indicada en los datos originales es `2026-12-03 00:00 TDB`; su exactitud astronómica no se ha vuelto a contrastar en esta refactorización.
+El perfil Solar incluye ocho planetas y Plutón. Sus estados iniciales 2D son heliocéntricos de JPL Horizons para la época `2026-12-03 00:00 TDB`; la exactitud astronómica de esa tabla no se ha vuelto a contrastar en esta simplificación.
 
-## Controles de la ventana
+## Ventana
 
-Haz clic en la ventana para usar el teclado. **Espacio** pausa o reanuda; **R** reinicia la misma configuración y la misma semilla; **N** cierra la ventana y vuelve al menú; **S** o **Esc** guarda y sale. **1** elige velocidad ×1 y **2** elige ×100. El factor cambia los pasos calculados por segundo real; cada paso físico sigue midiendo 3 600 s. La ventana usa **Q/E** para alejar/acercar y arrastre con el botón izquierdo para mover la cámara. El zoom también modifica el tamaño visible de los cuerpos. Los tamaños y colores son ilustrativos, no proporcionales a los radios físicos.
+**Espacio** pausa; **R** reinicia la configuración y semilla; **N** vuelve al menú; **S** o **Esc** guarda y sale. Las teclas **1** y **2** seleccionan velocidades 1× y 100×. **Q/E** alejan o acercan la vista; el botón izquierdo del ratón arrastra la cámara. El zoom también escala el dibujo de los cuerpos. Los colores y tamaños son ilustrativos.
 
-## Modelo físico
+## Física
 
-Para cada planeta de posición `(x,y)` se calcula la aceleración del Sol con la ley de Newton y se suman las aceleraciones de los otros planetas. El Sol queda fijo en el origen. Todo el cálculo físico usa `double`. La integración usa **Velocity Verlet**, con paso fijo de **3 600 s**:
+El Sol permanece fijo en el origen. La aceleración de cada planeta suma la gravedad del Sol y de todos los demás planetas. Los cálculos usan `double` y la ley de gravitación universal de Newton. Velocity Verlet usa un paso constante de 3600 s:
 
 ```text
-x_nuevo = x + vx·dt + ½·ax·dt²
-y_nuevo = y + vy·dt + ½·ay·dt²
-v_nuevo = v + ½·(a_anterior + a_nueva)·dt
+r_nuevo = r + v·dt + ½·a·dt²
+v_nuevo = v + ½·(a + a_nueva)·dt
 ```
 
-Primero se calculan las posiciones nuevas de **todos** los cuerpos; después, todas las aceleraciones nuevas; finalmente, las velocidades. La atracción planeta–planeta se aplica a cada pareja una sola vez.
+Se calculan primero las posiciones nuevas de **todos** los planetas, luego todas las aceleraciones nuevas y por último sus velocidades. En modo manual, `srand(semilla)` inicializa `rand()`. El ángulo inicial es aleatorio; la rapidez de referencia es `sqrt(G·M·(1 ± e)/r)`, con `e` entre 0,02 y 0,08 y signo aleatorio. La velocidad se dirige como `(-sen θ, cos θ)`, perpendicular al radio. Las perturbaciones posteriores pueden cambiar la excentricidad y producir encuentros.
 
-En los sistemas manuales, `srand(semilla)` permite repetir ángulos y velocidades iniciales con el mismo ejecutable. Cada ángulo se sortea; la rapidez inicial se calcula con `sqrt(G·M·(1 ± e)/r)`, donde `e` se sortea entre 0,02 y 0,08 y el signo también se sortea. El vector velocidad es `(-sen(ángulo), cos(ángulo))` multiplicado por esa rapidez: estrictamente perpendicular al radio inicial. Esta `e` es una **referencia kepleriana de arranque**, no la excentricidad garantizada después de las perturbaciones mutuas. El integrador deja evolucionar libremente las órbitas.
+El programa detiene la integración si durante un paso la separación estimada baja de 0,06 UA con la estrella o 0,03 UA entre planetas. Conserva el último estado válido. Estos son umbrales numéricos de seguridad, no radios físicos. Elimina planetas que superan 15 UA en sistemas manuales o 60 UA en el perfil Solar. Una inestabilidad puede surgir de las interacciones físicas; el paso fijo añade error numérico, especialmente cerca de encuentros; los umbrales y el dominio también pueden detener artificialmente una corrida. El modelo es plano y no permite que la estrella retroceda.
 
-El programa detiene una integración al detectar una separación menor que **0,06 UA** con la estrella o **0,03 UA** entre planetas. Calcula la menor distancia sobre el segmento de movimiento relativo aproximado durante el paso y conserva el último estado válido; no pretende calcular el instante exacto del cruce. Son **límites numéricos de seguridad**, no radios físicos. Un planeta que sobrepasa 15 UA en modo manual o 60 UA en el perfil solar se elimina; si salen todos, termina la simulación. La estrella fija, el modelo plano, los umbrales y los límites de dominio restringen la fidelidad física. Los sistemas de planetas masivos y cercanos pueden ser físicamente inestables; un paso demasiado grande también puede introducir error numérico. No se corrigen las órbitas para que parezcan estables.
+## Archivos y pruebas
 
-## Resultados y pruebas
-
-Cada ejecución crea una carpeta nueva en `resultados/`. `planetas.txt` es un **CSV** con cabecera, ordenado por tiempo e ID; contiene `tiempo_s,id,masa_kg,x_m,y_m,vx_m_s,vy_m_s,rapidez_m_s,ax_m_s2,ay_m_s2,estado`. Se registra el inicio, cada 120 pasos, la salida de un planeta y el estado final. `ejecucion.txt` contiene configuración, incidentes y el motivo final: encuentro cercano, salida del dominio, cierre voluntario, reinicio, nuevo sistema o límite de pasos. Ambos se escriben con `fstream`.
-
-Para repetir la validación:
+Cada ejecución crea directamente en el directorio de trabajo un par nuevo `planetas_N.txt` y `ejecucion_N.txt`, comenzando en N=1. No sobrescribe pares previos. `planetas_N.txt` es CSV, ordenado por tiempo e ID, con masa, posición, velocidad, rapidez, aceleración y estado de cada planeta. Se registra el inicio, cada 120 pasos, una salida de dominio y el estado final. `ejecucion_N.txt` registra configuración, encuentros, salidas y motivo de fin. Ambos se escriben con `ofstream` y `setprecision(10)`, comprobando apertura y escritura.
 
 ```powershell
 python pruebas\validar.py build-numerico\SimuladorGravitatorio.exe
 python pruebas\comparar_pasos.py build-numerico\SimuladorGravitatorio.exe
 python pruebas\ventana.py build-e0\SimuladorGravitatorio.exe
+g++ -std=c++17 -DSIMULADOR_SIN_MAIN main.cpp pruebas\memoria.cpp -o "$env:TEMP\simulador-memoria.exe"
+& "$env:TEMP\simulador-memoria.exe"
 ```
 
-La comparación de 1 800 s está en un script **separado**; el ejecutable final conserva 3 600 s. El código del curso está en `main.cpp` y `simulador.hpp`: contienen las ecuaciones, la exportación, la lectura de datos y el menú. La estructura `Ejecucion` reúne el simulador y los archivos abiertos; funciones convencionales deciden cuándo guardar las muestras. `visualizacion.hpp/.cpp` contienen solo SFML. No se incluye ningún `.cpp` desde otro archivo. Consulta [UML.md](UML.md) y [REPORTE.md](REPORTE.md) para la estructura y las pruebas.
+`pruebas/comparar_versiones.py` compara esta versión con el ejecutable anterior, si se dispone de él. La prueba de 1800 s se ejecuta fuera del programa final. El [UML](UML.md) y el [reporte](REPORTE.md) describen la estructura y los resultados.
 
 ## Asistencia de IA
 
-La **sección gráfica `visualizacion.cpp/.hpp` fue desarrollada mediante IA** y se conservó con cambios mínimos para conectar los nuevos controles. También hubo asistencia de IA en la revisión y edición del motor físico, la entrada, la exportación, las pruebas y esta documentación. Las decisiones físicas, rangos y requisitos provienen de las indicaciones del proyecto; el código y los resultados se comprobaron mediante compilación y pruebas reproducibles. Se recomienda que el equipo explique y pueda modificar cada ecuación antes de presentar el proyecto.
+La visualización SFML se desarrolló con asistencia de IA. También hubo asistencia de IA en la revisión y modificación del motor físico, menú, exportación, pruebas y documentación. Los parámetros y criterios físicos fueron fijados por el proyecto; el equipo debe poder explicar las ecuaciones y las limitaciones durante la exposición.

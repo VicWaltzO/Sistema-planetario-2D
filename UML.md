@@ -1,6 +1,6 @@
-# UML del simulador consolidado
+# UML de la versión académica
 
-`+` indica miembros públicos y `-` privados. Los tamaños de arreglos son su capacidad, no el número de planetas activos. La implementación académica está en `main.cpp`; sus declaraciones compartidas están en `simulador.hpp`.
+`main.cpp` y `simulador.hpp` contienen las clases y estructuras académicas. `+` indica miembros públicos y `-` privados. Los arreglos muestran su capacidad máxima.
 
 ```mermaid
 classDiagram
@@ -24,16 +24,25 @@ classDiagram
         +PlanetaInicial planetas[9]
     }
     class CuerpoCeleste {
-        <<struct>>
-        +int id
-        +const char* nombre
-        +double masa
-        +Vector2D posicion
-        +Vector2D velocidad
-        +Vector2D aceleracion
-        +bool activo
+        -int id_
+        -string nombre_
+        -double masa_
+        -Vector2D posicion_
+        -Vector2D velocidad_
+        -Vector2D aceleracion_
+        -bool activo_
         +CuerpoCeleste()
-        +CuerpoCeleste(identificador, masaKg, pos, vel, nombreVisible)
+        +CuerpoCeleste(id, masa, posicion, velocidad, nombre)
+        +id() int
+        +nombre() string
+        +masa() double
+        +posicion() Vector2D
+        +velocidad() Vector2D
+        +aceleracion() Vector2D
+        +activo() bool
+        +actualizarAceleracion(a) void
+        +actualizarMovimiento(p, v, a) void
+        +desactivar() void
     }
     class Encuentro {
         <<struct>>
@@ -43,7 +52,7 @@ classDiagram
         +detectado() bool
     }
     class Simulador {
-        -CuerpoCeleste* const planetas_
+        -CuerpoCeleste* planetas_
         -CuerpoCeleste estrella_
         -CuerpoCeleste salidas_[9]
         -int cantidad_
@@ -54,20 +63,20 @@ classDiagram
         -Encuentro encuentro_
         +Simulador()
         +~Simulador()
-        +reiniciar(configuracion) void
+        +reiniciar(configuracion) bool
         +avanzar() bool
-        +estrella() const CuerpoCeleste&
-        +planeta(i) const CuerpoCeleste&
-        +salida(i) const CuerpoCeleste&
+        +estrella() CuerpoCeleste
+        +planeta(i) CuerpoCeleste
+        +salida(i) CuerpoCeleste
         +cantidad() int
         +cantidadSalidas() int
         +semilla() unsigned
         +sistemaSolar() bool
         +pasos() long long
         +tiempo() double
-        +encuentro() const Encuentro&
+        +encuentro() Encuentro
         +detenido() bool
-        +nombreCuerpo(id) const char*
+        +nombreCuerpo(id) string
         -calcularAceleraciones(posiciones, aceleraciones) void
         -actualizarAceleraciones() void
         -detectarEncuentro(posiciones) Encuentro
@@ -76,104 +85,31 @@ classDiagram
     class Ejecucion {
         <<struct>>
         +Simulador simulador
-        +std::fstream datos
-        +std::fstream bitacora
+        +ofstream datos
+        +ofstream bitacora
         +long long ultimoPaso
+        +bool errorArchivo
     }
     class CuerpoSolar {
         <<struct>>
-        +const char* nombre
+        +string nombre
         +double masaUMT
         +Vector2D posicionKm
         +Vector2D velocidadKmS
     }
-    class Opciones {
-        <<struct>>
-        +unsigned semilla
-        +unsigned pasos
-        +bool sinGraficos
-        +bool ayuda
-    }
-    ConfiguracionSistema "1" *-- "9" PlanetaInicial : arreglo
-    CuerpoCeleste "1" *-- "3" Vector2D : estado
-    CuerpoSolar "1" *-- "2" Vector2D : datos iniciales
+    ConfiguracionSistema "1" *-- "9" PlanetaInicial
+    CuerpoCeleste "1" *-- "3" Vector2D
     Simulador "1" *-- "1" CuerpoCeleste : estrella
-    Simulador "1" *-- "9" CuerpoCeleste : arreglo dinamico
-    Simulador "1" *-- "9" CuerpoCeleste : copias de salidas
+    Simulador "1" *-- "9" CuerpoCeleste : planetas mediante new[]
+    Simulador "1" *-- "9" CuerpoCeleste : salidas
     Simulador "1" *-- "1" Encuentro
     Ejecucion "1" *-- "1" Simulador
     Simulador ..> ConfiguracionSistema : reiniciar
-    Simulador ..> CuerpoSolar : perfil solar
+    Simulador ..> CuerpoSolar : perfil Solar
 ```
 
-`Simulador` reserva `planetas_` con `new[]` y lo libera con `delete[]`. Su copia y asignación están eliminadas para evitar duplicar el puntero. `CuerpoCeleste` deja sus datos visibles para que la estrella, la física, el CSV y la ventana lean el mismo estado sin una colección de getters y setters. `Ejecucion` agrupa los dos archivos abiertos y el simulador; es una estructura, no una clase de exportación. Las funciones libres `guardarEstado`, `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` escriben los resultados y coordinan el avance.
+`Simulador` reserva `planetas_` con `new[]` y lo libera con `delete[]`. Sus operaciones de copia están deshabilitadas para impedir duplicar el puntero propietario. Las funciones convencionales `iniciarEjecucion`, `avanzarEjecucion` y `finalizarEjecucion` administran los archivos y llaman al simulador. `guardarEstado` escribe una muestra CSV.
 
 ## Visualización
 
-```mermaid
-classDiagram
-    direction LR
-    class Accion {
-        <<enumeration>>
-        Ninguna
-        Cerrar
-        Pausa
-        Reiniciar
-        NuevoSistema
-        CambiarVelocidad
-    }
-    class Entrada {
-        <<struct>>
-        +Accion accion
-        +double velocidad
-    }
-    class Camara {
-        -sf::Vector2f origen_
-        -const float escalaBase_
-        -float escala_
-        +Camara(sistemaSolar)
-        +aPixeles(posicion) sf::Vector2f
-        +desplazar(diferencia) void
-        +factorZoom() float
-        +zoom(factor) void
-    }
-    class Estela {
-        -Vector2D puntos_[120]
-        -int siguiente_
-        -int cantidad_
-        -sf::VertexArray linea_
-        +Estela()
-        +reiniciar() void
-        +agregar(posicion) void
-        +dibujar(ventana, camara, color) void
-    }
-    class Ventana {
-        -sf::Font fuente_
-        -sf::RenderWindow ventana_
-        -sf::Text resumen_
-        -sf::Text aviso_
-        -sf::Text masas_[10]
-        -Estela estelas_[9]
-        -sf::CircleShape estrella_
-        -sf::CircleShape planetas_[9]
-        -sf::Clock relojTexto_
-        -Camara camara_
-        -sf::Vector2i ultimoRaton_
-        -bool arrastrando_
-        +Ventana(sistemaSolar)
-        +procesarEventos() Entrada
-        +reiniciar(simulador) void
-        +muestrear(simulador) void
-        +dibujar(simulador, pausado, velocidad, actualizarResumen) void
-        -procesarRaton(evento) void
-    }
-    class Simulador
-    Entrada --> Accion : tipo de accion
-    Estela "1" *-- "120" Vector2D : puntos
-    Ventana "1" *-- "1" Camara
-    Ventana "1" *-- "9" Estela
-    Ventana ..> Simulador : consulta para dibujar
-    Estela ..> Camara : proyecta puntos
-```
-
-`Camara`, `Estela` y `Ventana` están definidos en `visualizacion.cpp`. La función libre `Visualizacion::ejecutar` contiene una `Ventana` y una `Ejecucion`; usa los eventos SFML para pausar, reiniciar, pedir otro sistema o salir. Solo las teclas 1 y 2 seleccionan las velocidades 1× y 100×.
+`visualizacion.cpp` conserva `Camara`, `Estela` y `Ventana`. La función `Visualizacion::ejecutar` posee una ventana y una `Ejecucion`; lee el estado mediante los getters de `CuerpoCeleste` y `Simulador`. La ventana maneja eventos SFML, zoom, desplazamiento, estelas, pausa y velocidades 1×/100×. No calcula fuerzas ni integra las órbitas.

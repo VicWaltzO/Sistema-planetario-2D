@@ -57,7 +57,7 @@ def medir_velocidad(exe, tecla_velocidad):
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
         with (carpeta / "salida.txt").open("w") as salida:
-            proceso = subprocess.Popen([str(exe), "--semilla", "42"], cwd=carpeta,
+            proceso = subprocess.Popen([str(exe)], cwd=carpeta,
                                        stdin=subprocess.PIPE, stdout=salida, stderr=subprocess.STDOUT,
                                        text=True)
             try:
@@ -74,7 +74,7 @@ def medir_velocidad(exe, tecla_velocidad):
                 if proceso.poll() is None:
                     proceso.kill()
                     proceso.wait()
-        bitacora = (next((carpeta / "resultados").iterdir()) / "ejecucion.txt").read_text()
+        bitacora = (carpeta / "ejecucion_1.txt").read_text()
         return float(re.search(r"fin=cierre_normal tiempo_s=(\S+)", bitacora)[1]) / 3600
 
 
@@ -82,11 +82,11 @@ def probar(exe):
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
         with (carpeta / "salida.txt").open("w") as salida:
-            proceso = subprocess.Popen([str(exe), "--semilla", "42"], cwd=carpeta,
+            proceso = subprocess.Popen([str(exe)], cwd=carpeta,
                                        stdin=subprocess.PIPE, stdout=salida, stderr=subprocess.STDOUT,
                                        text=True)
             try:
-                proceso.stdin.write("2\n3\n")
+                proceso.stdin.write("2\n0\n")
                 proceso.stdin.flush()
                 hwnd = esperar_ventana(proceso)
                 tecla(hwnd, "1")
@@ -97,26 +97,26 @@ def probar(exe):
                 time.sleep(0.2)
                 tecla(hwnd, "r")
                 time.sleep(0.4)
-                assert len(list((carpeta / "resultados").iterdir())) == 2
+                assert len(list(carpeta.glob("ejecucion_*.txt"))) == 2
                 tecla(hwnd, "n")
                 assert proceso.wait(timeout=10) == 0
             finally:
                 if proceso.poll() is None:
                     proceso.kill()
                     proceso.wait()
-        bitacoras = [(p / "ejecucion.txt").read_text() for p in (carpeta / "resultados").iterdir()]
+        bitacoras = [p.read_text() for p in carpeta.glob("ejecucion_*.txt")]
         assert any("fin=reinicio" in b for b in bitacoras)
         assert any("fin=nuevo_sistema" in b for b in bitacoras)
         salida_texto = (carpeta / "salida.txt").read_text()
         assert "Simulacion pausada" in salida_texto
         assert "Simulacion reanudada" in salida_texto
         assert "Velocidad 1x" in salida_texto and "Velocidad 100x" in salida_texto
-        archivos = sorted((carpeta / "resultados").iterdir())
-        primeras_filas = [(p / "planetas.txt").read_text().splitlines()[1:10] for p in archivos]
+        archivos = sorted(carpeta.glob("planetas_*.txt"))
+        primeras_filas = [p.read_text().splitlines()[1:10] for p in archivos]
         assert primeras_filas[0] == primeras_filas[1]
 
         with (carpeta / "salida2.txt").open("w") as salida:
-            proceso = subprocess.Popen([str(exe), "--semilla", "43"], cwd=carpeta,
+            proceso = subprocess.Popen([str(exe)], cwd=carpeta,
                                        stdin=subprocess.PIPE, stdout=salida, stderr=subprocess.STDOUT,
                                        text=True)
             try:
@@ -129,11 +129,11 @@ def probar(exe):
                 if proceso.poll() is None:
                     proceso.kill()
                     proceso.wait()
-        assert any("fin=cierre_normal" in (p / "ejecucion.txt").read_text()
-                   for p in (carpeta / "resultados").iterdir())
+        assert any("fin=cierre_normal" in p.read_text()
+                   for p in carpeta.glob("ejecucion_*.txt"))
 
         with (carpeta / "salida3.txt").open("w") as salida:
-            proceso = subprocess.Popen([str(exe), "--semilla", "44"], cwd=carpeta,
+            proceso = subprocess.Popen([str(exe)], cwd=carpeta,
                                        stdin=subprocess.PIPE, stdout=salida, stderr=subprocess.STDOUT,
                                        text=True)
             try:
@@ -148,7 +148,7 @@ def probar(exe):
                     proceso.wait()
 
         with (carpeta / "salida4.txt").open("w") as salida:
-            proceso = subprocess.Popen([str(exe), "--semilla", "42"], cwd=carpeta,
+            proceso = subprocess.Popen([str(exe)], cwd=carpeta,
                                        stdin=subprocess.PIPE, stdout=salida, stderr=subprocess.STDOUT,
                                        text=True)
             try:
@@ -161,8 +161,8 @@ def probar(exe):
                 if proceso.poll() is None:
                     proceso.kill()
                     proceso.wait()
-        assert any("perfil=manual" in (p / "ejecucion.txt").read_text()
-                   for p in (carpeta / "resultados").iterdir())
+        assert any("perfil=manual" in p.read_text()
+                   for p in carpeta.glob("ejecucion_*.txt"))
 
     normal = medir_velocidad(exe, "1")
     rapido = medir_velocidad(exe, "2")

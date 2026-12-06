@@ -1,21 +1,21 @@
 #pragma once
 
 #include <fstream>
+#include <string>
 
-inline constexpr double UA = 1.495978707e11;
-inline constexpr double DIA = 86400.0;
-inline constexpr double PASO = 3600.0;
-inline constexpr double G = 6.67430e-11;
-inline constexpr double MASA_SOL = 1.98847e30;
-inline constexpr double MASA_TIERRA = 5.9722e24;
-inline constexpr double LIMITE_ESTRELLA = 0.06 * UA;
-inline constexpr double LIMITE_PLANETAS = 0.03 * UA;
-inline constexpr double LIMITE_DOMINIO = 15.0 * UA;
-inline constexpr double LIMITE_DOMINIO_SOLAR = 60.0 * UA;
-inline constexpr int MAX_PLANETAS = 9;
-inline constexpr int MAX_PLANETAS_MANUALES = 5;
-inline constexpr int PASOS_POR_SEGUNDO_REAL = 240;
-extern const char* const NOMBRES[];
+const double UA = 1.495978707e11;
+const double DIA = 86400.0;
+const double PASO = 3600.0;
+const double G = 6.67430e-11;
+const double MASA_SOL = 1.98847e30;
+const double MASA_TIERRA = 5.9722e24;
+const double LIMITE_ESTRELLA = 0.06 * UA;
+const double LIMITE_PLANETAS = 0.03 * UA;
+const double LIMITE_DOMINIO = 15.0 * UA;
+const double LIMITE_DOMINIO_SOLAR = 60.0 * UA;
+const int MAX_PLANETAS = 9;
+const int MAX_PLANETAS_MANUALES = 5;
+const int PASOS_POR_SEGUNDO_REAL = 240;
 
 struct Vector2D {
     double x = 0.0;
@@ -30,25 +30,37 @@ struct PlanetaInicial {
 };
 
 struct ConfiguracionSistema {
-    double masaEstrella = 0.0;  // kg
+    double masaEstrella = 0.0;
     int cantidad = 0;
     unsigned semilla = 0;
     bool sistemaSolar = false;
     PlanetaInicial planetas[MAX_PLANETAS];
 };
 
-struct CuerpoCeleste {
-    int id = 0;
-    const char* nombre = "";
-    double masa = 0.0;
-    Vector2D posicion;
-    Vector2D velocidad;
-    Vector2D aceleracion;
-    bool activo = false;
-
+class CuerpoCeleste {
+public:
     CuerpoCeleste() = default;
-    CuerpoCeleste(int identificador, double masaKg, Vector2D pos, Vector2D vel,
-                  const char* nombreVisible = nullptr);
+    CuerpoCeleste(int id, double masa, Vector2D posicion, Vector2D velocidad,
+                  const std::string& nombre = "");
+    int id() const { return id_; }
+    const std::string& nombre() const { return nombre_; }
+    double masa() const { return masa_; }
+    Vector2D posicion() const { return posicion_; }
+    Vector2D velocidad() const { return velocidad_; }
+    Vector2D aceleracion() const { return aceleracion_; }
+    bool activo() const { return activo_; }
+    void actualizarAceleracion(Vector2D aceleracion) { aceleracion_ = aceleracion; }
+    void actualizarMovimiento(Vector2D posicion, Vector2D velocidad, Vector2D aceleracion);
+    void desactivar() { activo_ = false; }
+
+private:
+    int id_ = 0;
+    std::string nombre_;
+    double masa_ = 0.0;
+    Vector2D posicion_;
+    Vector2D velocidad_;
+    Vector2D aceleracion_;
+    bool activo_ = false;
 };
 
 struct Encuentro {
@@ -64,8 +76,7 @@ public:
     ~Simulador();
     Simulador(const Simulador&) = delete;
     Simulador& operator=(const Simulador&) = delete;
-
-    void reiniciar(const ConfiguracionSistema& configuracion);
+    bool reiniciar(const ConfiguracionSistema& configuracion);
     bool avanzar();
     const CuerpoCeleste& estrella() const { return estrella_; }
     const CuerpoCeleste& planeta(int i) const { return planetas_[i]; }
@@ -78,14 +89,13 @@ public:
     double tiempo() const { return pasos_ * PASO; }
     const Encuentro& encuentro() const { return encuentro_; }
     bool detenido() const { return encuentro_.detectado() || cantidad_ == 0; }
-    const char* nombreCuerpo(int id) const;
+    std::string nombreCuerpo(int id) const;
 
 private:
     void calcularAceleraciones(const Vector2D posiciones[], Vector2D aceleraciones[]) const;
     void actualizarAceleraciones();
     Encuentro detectarEncuentro(const Vector2D posiciones[]) const;
     void retirarFueraDelDominio();
-
     CuerpoCeleste* const planetas_;
     CuerpoCeleste estrella_;
     CuerpoCeleste salidas_[MAX_PLANETAS];
@@ -97,14 +107,14 @@ private:
     Encuentro encuentro_;
 };
 
-// Reune la simulacion y sus dos archivos abiertos durante una ejecucion.
 struct Ejecucion {
     Simulador simulador;
-    std::fstream datos;
-    std::fstream bitacora;
+    std::ofstream datos;
+    std::ofstream bitacora;
     long long ultimoPaso = -1;
+    bool errorArchivo = false;
 };
 
-void iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion);
+bool iniciarEjecucion(Ejecucion& ejecucion, const ConfiguracionSistema& configuracion);
 bool avanzarEjecucion(Ejecucion& ejecucion);
-void finalizarEjecucion(Ejecucion& ejecucion, const char* motivo);
+bool finalizarEjecucion(Ejecucion& ejecucion, const std::string& motivo);
