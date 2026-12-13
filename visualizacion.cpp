@@ -1,3 +1,4 @@
+// Visualizacion SFML desarrollada con asistencia de inteligencia artificial.
 #include "visualizacion.hpp"
 
 #include <SFML/Graphics.hpp>
@@ -6,6 +7,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 
@@ -20,30 +23,36 @@ const int MAX_MUESTRAS = 120;
 const int PASOS_POR_MUESTRA = 12;
 const float ESCALA_INICIAL = 56.0f;  // Píxeles por UA.
 const sf::Color COLORES[] = {{255, 218, 75}, {102, 193, 255}, {250, 98, 102},
-                             {104, 214, 148}, {184, 145, 255}, {255, 159, 78}};
+                             {104, 214, 148}, {184, 145, 255}, {255, 159, 78},
+                             {84, 220, 213}, {246, 140, 203}, {110, 152, 255},
+                             {221, 193, 166}, {181, 225, 101}};
 const sf::Color FONDO(15, 19, 27);
 const sf::Color TEXTO(218, 224, 234);
 const sf::Vector2f CENTRO_VENTANA(ANCHO / 2.0f, ALTO / 2.0f);
 
 class Camara {
 public:
+    explicit Camara(bool sistemaSolar) : escalaBase_(sistemaSolar ? 6.8f : ESCALA_INICIAL),
+                                         escala_(escalaBase_) {}
+
     sf::Vector2f aPixeles(Vector2D posicion) const {
         return origen_ + sf::Vector2f{static_cast<float>(posicion.x / UA) * escala_,
                                      -static_cast<float>(posicion.y / UA) * escala_};
     }
 
     void desplazar(sf::Vector2i diferencia) { origen_ += sf::Vector2f(diferencia); }
-    float factorZoom() const { return escala_ / ESCALA_INICIAL; }
+    float factorZoom() const { return escala_ / escalaBase_; }
 
     void zoom(float factor) {
-        const float nuevaEscala = clamp(escala_ * factor, 18.0f, 250.0f);
+        const float nuevaEscala = clamp(escala_ * factor, min(escalaBase_, 18.0f), 250.0f);
         origen_ = CENTRO_VENTANA + (origen_ - CENTRO_VENTANA) * (nuevaEscala / escala_);
         escala_ = nuevaEscala;
     }
 
 private:
     sf::Vector2f origen_ = CENTRO_VENTANA;
-    float escala_ = ESCALA_INICIAL;
+    const float escalaBase_;
+    float escala_;
 };
 
 class Estela {
@@ -84,9 +93,9 @@ private:
 };
 
 void guardarEstelas(Estela estelas[], const Simulador& simulador) {
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        const CuerpoCeleste& planeta = simulador.planeta(i);
-        estelas[planeta.id() - 1].agregar(planeta.posicion());
+    for (int i = 0; i < simulador.obtenerCantidad(); ++i) {
+        const CuerpoCeleste& planeta = simulador.obtenerPlaneta(i);
+        estelas[planeta.obtenerId() - 1].agregar(planeta.obtenerPosicion());
     }
 }
 
@@ -113,70 +122,69 @@ sf::Font cargarFuente() {
 }
 
 const char* estadoVisible(const Simulador& simulador, bool pausado) {
-    if (simulador.detenido()) {
+    if (simulador.estaDetenido()) {
         return "Detenido";
     }
     return pausado ? "Pausado" : "Ejecutando";
 }
 
 void configurarCirculo(sf::CircleShape& circulo, const CuerpoCeleste& cuerpo) {
-    float radio = 15.0f;
-    switch (cuerpo.categoria()) {
-        case Categoria::Terrestre: radio = 5.0f; break;
-        case Categoria::GiganteGaseoso: radio = 9.0f; break;
-        case Categoria::Estrella: break;
+    float radio = 5.0f;
+    if (cuerpo.obtenerId() == 0) {
+        radio = 15.0f;
+    } else if (cuerpo.obtenerId() == 5) {
+        radio = 9.0f;
     }
     circulo.setRadius(radio);
     circulo.setOrigin({radio, radio});
-    circulo.setFillColor(COLORES[cuerpo.id()]);
+    circulo.setFillColor(COLORES[cuerpo.obtenerId()]);
 }
 
 void dibujarCuerpo(sf::RenderWindow& ventana, sf::CircleShape& circulo,
                    const CuerpoCeleste& cuerpo, const Camara& camara) {
     const float factor = camara.factorZoom();
     circulo.setScale({factor, factor});
-    circulo.setPosition(camara.aPixeles(cuerpo.posicion()));
+    circulo.setPosition(camara.aPixeles(cuerpo.obtenerPosicion()));
     ventana.draw(circulo);
 }
 
 void actualizarTexto(sf::Text& resumen, sf::Text masas[], sf::Text& aviso,
-                     const Simulador& simulador, bool pausado) {
+                     const Simulador& simulador, bool pausado, double velocidad) {
     char linea[160];
-    snprintf(linea, sizeof(linea), "%.2f días   |   %d planetas activos   |   Modelo %s   |   Semilla %u   |   %s",
-             simulador.tiempo() / DIA, simulador.cantidad(), nombreModelo(simulador.modelo()),
-             simulador.semilla(), estadoVisible(simulador, pausado));
+    const string perfil = simulador.esSistemaSolar() ? "Sistema Solar" : "Semilla " + to_string(simulador.obtenerSemilla());
+    snprintf(linea, sizeof(linea), "%.2f días   |   %d cuerpos activos   |   %gx   |   %s   |   %s",
+             simulador.obtenerTiempo() / DIA, simulador.obtenerCantidad(), velocidad,
+             perfil.c_str(), estadoVisible(simulador, pausado));
     resumen.setString(sf::String::fromUtf8(linea, linea + char_traits<char>::length(linea)));
 
-    snprintf(linea, sizeof(linea), "%s    %.3e kg", simulador.estrella().nombre(), simulador.estrella().masa());
+    snprintf(linea, sizeof(linea), "%s    %.3e kg", simulador.obtenerEstrella().obtenerNombre().c_str(), simulador.obtenerEstrella().obtenerMasa());
     masas[0].setString(linea);
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        const CuerpoCeleste& planeta = simulador.planeta(i);
-        snprintf(linea, sizeof(linea), "%s    %.3e kg", planeta.nombre(), planeta.masa());
+    for (int i = 0; i < simulador.obtenerCantidad(); ++i) {
+        const CuerpoCeleste& planeta = simulador.obtenerPlaneta(i);
+        snprintf(linea, sizeof(linea), "%s    %.3e kg", planeta.obtenerNombre().c_str(), planeta.obtenerMasa());
         masas[i + 1].setString(sf::String::fromUtf8(linea, linea + char_traits<char>::length(linea)));
-        masas[i + 1].setFillColor(COLORES[planeta.id()]);
+        masas[i + 1].setFillColor(COLORES[planeta.obtenerId()]);
     }
 
-    const Encuentro& encuentro = simulador.encuentro();
+    const Encuentro& encuentro = simulador.obtenerEncuentro();
     if (encuentro.detectado()) {
-        snprintf(linea, sizeof(linea), "Encuentro cercano: %s y %s. R para generar otro sistema.",
-                 NOMBRES[encuentro.id1], NOMBRES[encuentro.id2]);
-    } else if (simulador.detenido()) {
-        snprintf(linea, sizeof(linea), "Todos los planetas salieron del dominio. R para generar otro sistema.");
+        snprintf(linea, sizeof(linea), "Encuentro cercano: %s y %s.",
+                 simulador.nombreCuerpo(encuentro.id1).c_str(), simulador.nombreCuerpo(encuentro.id2).c_str());
+    } else if (simulador.estaDetenido()) {
+        snprintf(linea, sizeof(linea), "%s", "Todos los cuerpos salieron del dominio.");
     } else {
         linea[0] = '\0';
     }
     aviso.setString(sf::String::fromUtf8(linea, linea + char_traits<char>::length(linea)));
 }
 
-enum class Accion { Ninguna, Cerrar, Pausa, NuevoSistema, CambiarModelo };
-
 class Ventana {
 public:
-    Ventana();
-    Accion leerAccion();
+    explicit Ventana(bool sistemaSolar);
+    Entrada procesarEventos();
     void reiniciar(const Simulador& simulador);
     void muestrear(const Simulador& simulador);
-    void dibujar(const Simulador& simulador, bool pausado, bool actualizarResumen);
+    void dibujar(const Simulador& simulador, bool pausado, double velocidad, bool actualizarResumen);
 
 private:
     void procesarRaton(const sf::Event& evento);
@@ -184,10 +192,11 @@ private:
     sf::Font fuente_ = cargarFuente();
     sf::RenderWindow ventana_;
     sf::Text resumen_{fuente_, "", 18};
-    sf::Text controles_{fuente_, "", 15};
     sf::Text aviso_{fuente_, "", 17};
     sf::Text masas_[MAX_PLANETAS + 1] = {{fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16},
-                                       {fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16}};
+                                       {fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16},
+                                       {fuente_, "", 16}, {fuente_, "", 16}, {fuente_, "", 16},
+                                       {fuente_, "", 16}};
     Estela estelas_[MAX_PLANETAS];
     sf::CircleShape estrella_;
     sf::CircleShape planetas_[MAX_PLANETAS];
@@ -197,9 +206,10 @@ private:
     bool arrastrando_ = false;
 };
 
-Ventana::Ventana()
+Ventana::Ventana(bool sistemaSolar)
     : ventana_(sf::VideoMode({ANCHO, ALTO}), "Simulador Gravitatorio Planetario 2D",
-               sf::Style::Titlebar | sf::Style::Close) {
+               sf::Style::Titlebar | sf::Style::Close),
+      camara_(sistemaSolar) {
     if (!ventana_.isOpen()) {
         throw runtime_error("No se pudo abrir la ventana de SFML.");
     }
@@ -207,10 +217,6 @@ Ventana::Ventana()
     ventana_.setKeyRepeatEnabled(false);
     resumen_.setPosition({24.0f, 20.0f});
     resumen_.setFillColor(TEXTO);
-    controles_.setPosition({24.0f, ALTO - 42.0f});
-    controles_.setFillColor(TEXTO);
-    controles_.setString("Arrastrar  Mover vista     Q / E  Zoom     Espacio  Pausar o reanudar"
-                         "     R  Reiniciar     M  Cambiar modelo     Esc  Cerrar");
     aviso_.setPosition({24.0f, 52.0f});
     aviso_.setFillColor(COLORES[0]);
     for (int i = 0; i <= MAX_PLANETAS; ++i) {
@@ -239,10 +245,10 @@ void Ventana::procesarRaton(const sf::Event& evento) {
     }
 }
 
-Accion Ventana::leerAccion() {
+Entrada Ventana::procesarEventos() {
     while (const auto evento = ventana_.pollEvent()) {
         if (evento->is<sf::Event::Closed>()) {
-            return Accion::Cerrar;
+            return {Accion::Cerrar};
         }
         const auto* tecla = evento->getIf<sf::Event::KeyPressed>();
         if (tecla == nullptr) {
@@ -251,125 +257,131 @@ Accion Ventana::leerAccion() {
         }
         using Tecla = sf::Keyboard::Key;
         switch (tecla->code) {
-            case Tecla::Escape: return Accion::Cerrar;
-            case Tecla::Space: return Accion::Pausa;
-            case Tecla::R: return Accion::NuevoSistema;
-            case Tecla::M: return Accion::CambiarModelo;
+            case Tecla::Escape: return {Accion::Cerrar};
+            case Tecla::S: return {Accion::Cerrar};
+            case Tecla::Space: return {Accion::Pausa};
+            case Tecla::R: return {Accion::Reiniciar};
+            case Tecla::N: return {Accion::NuevoSistema};
+            case Tecla::Num1: return {Accion::CambiarVelocidad, 1.0};
+            case Tecla::Num2: return {Accion::CambiarVelocidad, 100.0};
             case Tecla::Q: camara_.zoom(1.0f / 1.2f); break;
             case Tecla::E: camara_.zoom(1.2f); break;
             default: break;
         }
     }
-    return Accion::Ninguna;
+    return {};
 }
 
 void Ventana::reiniciar(const Simulador& simulador) {
     for (Estela& estela : estelas_) {
         estela.reiniciar();
     }
-    configurarCirculo(estrella_, simulador.estrella());
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        const CuerpoCeleste& planeta = simulador.planeta(i);
-        configurarCirculo(planetas_[planeta.id() - 1], planeta);
+    configurarCirculo(estrella_, simulador.obtenerEstrella());
+    for (int i = 0; i < simulador.obtenerCantidad(); ++i) {
+        const CuerpoCeleste& planeta = simulador.obtenerPlaneta(i);
+        configurarCirculo(planetas_[planeta.obtenerId() - 1], planeta);
     }
     muestrear(simulador);
 }
 
 void Ventana::muestrear(const Simulador& simulador) {
-    if (simulador.pasos() % PASOS_POR_MUESTRA == 0) {
+    if (simulador.obtenerPasos() % PASOS_POR_MUESTRA == 0) {
         guardarEstelas(estelas_, simulador);
     }
 }
 
-void Ventana::dibujar(const Simulador& simulador, bool pausado, bool actualizarResumen) {
-    if (actualizarResumen || (!pausado && !simulador.detenido() && relojTexto_.getElapsedTime().asMilliseconds() >= 100)) {
-        actualizarTexto(resumen_, masas_, aviso_, simulador, pausado);
+void Ventana::dibujar(const Simulador& simulador, bool pausado, double velocidad, bool actualizarResumen) {
+    if (actualizarResumen || (!pausado && !simulador.estaDetenido() && relojTexto_.getElapsedTime().asMilliseconds() >= 100)) {
+        actualizarTexto(resumen_, masas_, aviso_, simulador, pausado, velocidad);
         relojTexto_.restart();
     }
 
     ventana_.clear(FONDO);
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        const int id = simulador.planeta(i).id();
+    for (int i = 0; i < simulador.obtenerCantidad(); ++i) {
+        const int id = simulador.obtenerPlaneta(i).obtenerId();
         estelas_[id - 1].dibujar(ventana_, camara_, COLORES[id]);
     }
-    dibujarCuerpo(ventana_, estrella_, simulador.estrella(), camara_);
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        const CuerpoCeleste& planeta = simulador.planeta(i);
-        dibujarCuerpo(ventana_, planetas_[planeta.id() - 1], planeta, camara_);
+    dibujarCuerpo(ventana_, estrella_, simulador.obtenerEstrella(), camara_);
+    for (int i = 0; i < simulador.obtenerCantidad(); ++i) {
+        const CuerpoCeleste& planeta = simulador.obtenerPlaneta(i);
+        dibujarCuerpo(ventana_, planetas_[planeta.obtenerId() - 1], planeta, camara_);
     }
     ventana_.draw(resumen_);
-    for (int i = 0; i <= simulador.cantidad(); ++i) {
+    for (int i = 0; i <= simulador.obtenerCantidad(); ++i) {
         ventana_.draw(masas_[i]);
     }
     ventana_.draw(aviso_);
-    ventana_.draw(controles_);
     ventana_.display();
 }
 
 }  // namespace Visualizacion
 
-void Visualizacion::ejecutar(unsigned semillaInicial, int cantidad, Modelo modeloInicial) {
-    using Visualizacion::Accion;
-    const int maxPasosPorFotograma = 32;
-    Visualizacion::Ventana ventana;
+bool Visualizacion::ejecutar(const ConfiguracionSistema& configuracion) {
+    Ventana ventana(configuracion.sistemaSolar);
     Ejecucion ejecucion;
-    ejecucion.iniciar(semillaInicial, cantidad, modeloInicial);
-    const Simulador& simulador = ejecucion.simulador();
+    if (!iniciarEjecucion(ejecucion, configuracion)) return true;
+    const Simulador& simulador = ejecucion.simulador;
     ventana.reiniciar(simulador);
 
     auto instanteAnterior = chrono::steady_clock::now();
     double acumulador = 0.0;
+    double velocidad = 1.0;
     bool pausado = false;
     bool actualizarResumen = true;
-    bool cerrar = false;
 
-    while (!cerrar) {
-        for (Accion accion = ventana.leerAccion(); accion != Accion::Ninguna; accion = ventana.leerAccion()) {
-            if (accion == Accion::Cerrar) {
-                cerrar = true;
-                break;
-            }
-            if (accion == Accion::Pausa) {
-                if (!simulador.detenido()) {
-                    pausado = !pausado;
-                }
-            } else {
-                const bool nuevoSistema = accion == Accion::NuevoSistema;
-                // Una diferencia de semillas se mantiene incluso con varios reinicios en el mismo segundo.
-                const unsigned semilla = nuevoSistema ? simulador.semilla() + 1U : simulador.semilla();
-                Modelo modelo = simulador.modelo();
-                if (!nuevoSistema) {
-                    modelo = modelo == Modelo::Completo ? Modelo::Simplificado : Modelo::Completo;
-                }
-                ejecucion.finalizar(nuevoSistema ? "nuevo_sistema" : "cambio_de_modelo");
-                ejecucion.iniciar(semilla, cantidad, modelo);
-                ventana.reiniciar(simulador);
-                pausado = false;
-                acumulador = 0.0;
-            }
-            instanteAnterior = chrono::steady_clock::now();
-            actualizarResumen = true;
-        }
-        if (cerrar) {
-            break;
-        }
-
+    while (true) {
+        const double pasosPorSegundo = PASOS_POR_SEGUNDO_REAL * velocidad;
+        const int maxPasosPorFotograma = max(256, static_cast<int>(pasosPorSegundo / 25.0));
         const auto instante = chrono::steady_clock::now();
         const double segundos = chrono::duration<double>(instante - instanteAnterior).count();
         instanteAnterior = instante;
-        if (!pausado && !simulador.detenido()) {
-            acumulador += segundos * PASOS_POR_SEGUNDO_REAL;
-            // Los pasos pendientes se conservan si un fotograma tarda más de lo previsto.
-            for (int i = 0; i < maxPasosPorFotograma && acumulador >= 1.0 && !simulador.detenido(); ++i) {
-                if (ejecucion.avanzar()) {
-                    ventana.muestrear(simulador);
+        if (!pausado && !simulador.estaDetenido()) {
+            // Una suspensión larga no deja una cola prolongada de pasos pendientes.
+            acumulador = min(acumulador + segundos * pasosPorSegundo,
+                             2.0 * maxPasosPorFotograma);
+        }
+
+        const Entrada entrada = ventana.procesarEventos();
+        if (entrada.accion != Accion::Ninguna) {
+            if (entrada.accion == Accion::Cerrar || entrada.accion == Accion::NuevoSistema) {
+                const bool nuevoSistema = entrada.accion == Accion::NuevoSistema;
+                finalizarEjecucion(ejecucion, nuevoSistema ? "nuevo_sistema" : "cierre_normal");
+                return nuevoSistema;
+            }
+            if (entrada.accion == Accion::Pausa) {
+                if (!simulador.estaDetenido()) {
+                    pausado = !pausado;
+                    cout << (pausado ? "Simulacion pausada.\n" : "Simulacion reanudada.\n") << flush;
                 }
+            } else if (entrada.accion == Accion::Reiniciar) {
+                finalizarEjecucion(ejecucion, "reinicio");
+                if (!iniciarEjecucion(ejecucion, configuracion)) return true;
+                ventana.reiniciar(simulador);
+                pausado = false;
+                acumulador = 0.0;
+                instanteAnterior = chrono::steady_clock::now();
+            } else if (entrada.accion == Accion::CambiarVelocidad) {
+                velocidad = entrada.velocidad;
+                cout << "Velocidad " << velocidad << "x.\n" << flush;
+            }
+            actualizarResumen = true;
+        }
+
+        if (!pausado && !simulador.estaDetenido() && ejecucion.datos && ejecucion.bitacora) {
+            for (int i = 0; i < maxPasosPorFotograma && acumulador >= 1.0 && !simulador.estaDetenido()
+                 && ejecucion.datos && ejecucion.bitacora; ++i) {
+                const long long pasoAnterior = simulador.obtenerPasos();
+                avanzarEjecucion(ejecucion);
+                if (simulador.obtenerPasos() != pasoAnterior) ventana.muestrear(simulador);
                 acumulador -= 1.0;
-                actualizarResumen = actualizarResumen || simulador.detenido() || simulador.cantidadSalidas() > 0;
+                actualizarResumen = actualizarResumen || simulador.estaDetenido() || simulador.obtenerCantidadSalidas() > 0;
             }
         }
-        ventana.dibujar(simulador, pausado, actualizarResumen);
+        if (!ejecucion.datos || !ejecucion.bitacora) {
+            finalizarEjecucion(ejecucion, "error_escritura");
+            return true;
+        }
+        ventana.dibujar(simulador, pausado, velocidad, actualizarResumen);
         actualizarResumen = false;
     }
-    ejecucion.finalizar("cierre_normal");
 }

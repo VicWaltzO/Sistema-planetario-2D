@@ -1,71 +1,77 @@
-# Simulador Gravitatorio Planetario 2D
+# Simulador gravitatorio planetario 2D
 
-Proyecto didáctico de Fundamentos de Programación de la Universidad Nacional de Ingeniería (UNI). Genera una estrella fija y de dos a cinco planetas con condiciones iniciales reproducibles. El motor calcula su movimiento en dos dimensiones y exporta sus estados en unidades del Sistema Internacional. La ventana muestra los cuerpos y sus trayectorias recientes.
+Proyecto de Fundamentos de Programación para Física. `main.cpp` y `simulador.hpp` contienen la física, el menú y la exportación. `visualizacion.cpp` y `visualizacion.hpp` contienen la ventana SFML; no se añadieron otros archivos académicos.
 
-## Requisitos y compilación
+## Compilación y ejecución en Windows
 
-En Windows 11 se utiliza GCC de MSYS2 UCRT64, CMake 3.28 o posterior y Ninja. La configuración intenta reutilizar SFML **3.1.0** si está disponible para el compilador elegido. En la primera configuración sin una instalación compatible, CMake necesita Git y acceso a Internet para descargar esa versión con `FetchContent`. La ventana usa Segoe UI de Windows. Se puede elegir otra fuente TTF mediante la variable de entorno `SIMULADOR_FUENTE`. [Documentación de SFML 3.1.0](https://www.sfml-dev.org/documentation/3.1.0/)
-
-Desde PowerShell, en la carpeta que contiene este README, ejecuta los comandos siguientes. Puedes abrir esa carpeta como proyecto en Visual Studio Code.
+Desde PowerShell, con CMake, Ninja y GCC de MSYS2 UCRT64 instalados:
 
 ```powershell
+Set-Location "C:\Users\vicve\Documents\ChatGPT\trabajitos\SimuladorGravitatorio"
 $env:PATH = "C:\msys64\ucrt64\bin;$env:LOCALAPPDATA\Microsoft\WinGet\Links;$env:PATH"
-cmake -S . -B build-e0 -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-e0 -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release -DSIMULADOR_GRAFICO=ON
 cmake --build build-e0
-if ($LASTEXITCODE -eq 0) {
-    .\build-e0\SimuladorGravitatorio.exe
-}
+.\build-e0\SimuladorGravitatorio.exe
 ```
 
-Para compilar solo el motor numérico y la exportación, usa una carpeta de compilación diferente.
+CMake usa SFML 3.1.0 instalada o la descarga durante la primera configuración. Para compilar sin ventana:
 
 ```powershell
-cmake -S . -B build-numerico -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DSIMULADOR_GRAFICO=OFF -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-numerico -G Ninja -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release -DSIMULADOR_GRAFICO=OFF
 cmake --build build-numerico
-.\build-numerico\SimuladorGravitatorio.exe --sin-graficos --semilla 42 --pasos 243
+.\build-numerico\SimuladorGravitatorio.exe
 ```
 
-## Ejecución y controles
-
-```powershell
-.\build-e0\SimuladorGravitatorio.exe --planetas 4 --semilla 42 --modelo simplificado
-.\build-e0\SimuladorGravitatorio.exe --sin-graficos --semilla 42 --modelo completo --pasos 243
-.\build-e0\SimuladorGravitatorio.exe --ayuda
-```
-
-Los valores predeterminados son cinco planetas, modelo completo y una semilla tomada del reloj al iniciar. La semilla se muestra en la consola y en la ventana, y se guarda en la bitácora. Usa el mismo ejecutable, número de planetas y semilla para reproducir la generación. En Windows se aceptan semillas enteras de 0 a 4 294 967 295. El modo numérico admite hasta 8 760 pasos por defecto (365 días simulados), con parada anticipada si ocurre un encuentro o se agotan los planetas activos. `--pasos 0` guarda las condiciones iniciales.
-
-| Tecla | Acción |
-|---|---|
-| Espacio | Pausar o reanudar |
-| R | Reiniciar con nuevas posiciones angulares |
-| M | Alternar el modelo y reiniciar con la misma semilla |
-| Botón izquierdo y arrastre | Desplazar la vista libremente |
-| Q / E | Alejar / acercar la cámara y cambiar el tamaño visible de los cuerpos |
-| Esc | Cerrar y guardar el estado final |
-
-Al pulsar **M** se reproducen las masas, posiciones y velocidades iniciales. Las aceleraciones se recalculan con las fuerzas del modelo seleccionado. La cámara parte centrada en el Sol. El arrastre desplaza todo el sistema y el zoom se aplica alrededor del centro de la ventana.
-
-## Física e integración
-
-El Sol permanece fijo en el origen. Cada planeta conserva su masa e ID. La semilla asigna al azar las cinco zonas radiales y genera un radio dentro de cada zona. Los radios iniciales abarcan de 0,55 a 3,40 UA y están separados por al menos 0,40 UA. Con `--planetas N` se activan los primeros N ID del catálogo. La semilla también determina el ángulo de cada planeta y su rapidez inicial, entre un 8 % y un 12 % por encima o por debajo de la rapidez circular. La velocidad es perpendicular al radio en el estado inicial. En los pasos siguientes la gravedad determina la dirección de la velocidad.
-
-En el modelo completo, cada planeta recibe la atracción newtoniana de la estrella y de los demás planetas. El cálculo recorre cada pareja planetaria una vez y actualiza las dos contribuciones. El modelo simplificado conserva solo la atracción de la estrella. Velocity Verlet usa un paso fijo de 3 600 s. Primero predice todas las posiciones con la aceleración anterior, luego evalúa todas las aceleraciones en las posiciones nuevas y, finalmente, actualiza las velocidades con el promedio de ambas aceleraciones.
-
-La estrella fija aproxima el problema y deja fuera el movimiento del baricentro. El modelo es plano y parte de órbitas no circulares con fases reproducibles. Para aislar el efecto de Júpiter, compara las variantes de cuatro y cinco planetas en el modelo completo con la misma semilla.
-
-El motor examina el segmento de separación relativa durante cada paso. Los umbrales numéricos son 0,06 UA con el Sol y 0,03 UA entre planetas. Si varios pares cruzan su umbral, se registra el primer cruce estimado, junto con la menor separación estimada de ese par y su instante. La simulación conserva el último estado válido. La salida radial de 15 UA indica que un planeta abandonó el dominio de cálculo. Determinar si se desligó gravitacionalmente exige un análisis adicional.
-
-## Resultados
-
-Se crea una carpeta bajo `resultados/` relativa al directorio de ejecución. Su nombre contiene la semilla, la cantidad inicial de planetas, el modelo y un número de repetición. Cada carpeta contiene `planetas.csv` con los datos físicos de los planetas y `ejecucion.log` con la configuración y los incidentes. Cada reinicio abre su propia carpeta.
+El ejecutable presenta este menú:
 
 ```text
-tiempo_s,id,masa_kg,x_m,y_m,vx_m_s,vy_m_s,ax_m_s2,ay_m_s2,estado
+1. Configurar sistema planetario
+2. Simular el Sistema Solar
+3. Experimento numerico sin graficos
+0. Salir
 ```
 
-El CSV tiene una sola cabecera. Las filas se ordenan por tiempo y luego por ID ascendente, del 1 para Mercurio al 5 para Júpiter. El separador de columnas es la coma y el separador decimal es el punto. Las magnitudes físicas se escriben en notación científica con 17 cifras significativas.
+La opción 3 pide una semilla entera, una cantidad de pasos de 0 a 1 000 000 y el tipo de sistema (manual o Solar). Esa semilla permite repetir el experimento con el mismo compilador y biblioteca C. La opción manual pide masa estelar de 0,5 a 3 UMS y entre 2 y 5 planetas. Para cada planeta se solicitan **masa UMT y distancia UA por separado**: 0 a 150 UMT y 0,2 a 5 UA. Se usa punto decimal; masa cero representa una partícula de prueba. Las entradas se leen con `cin`; una línea inválida se descarta y se vuelve a preguntar. El fin de entrada termina el menú.
 
-Con la ventana en marcha, el ritmo objetivo de 240 pasos de Verlet por segundo real produce una muestra cada 120 pasos, equivalentes a 0,5 s reales y 5 días simulados. El modo numérico conserva la separación de 120 pasos y avanza a la velocidad disponible. También se guardan el estado inicial, el final y una muestra cuando un planeta sale del dominio. La última fila de ese planeta queda marcada como `salida_del_dominio` y los demás conservan sus ID. Si coinciden varios motivos de registro se escribe una sola fila por planeta en ese paso.
+El perfil Solar incluye ocho planetas y Plutón. Sus estados iniciales 2D son heliocéntricos de JPL Horizons para la época `2026-12-03 00:00 TDB`; la exactitud astronómica de esa tabla no se ha vuelto a contrastar en esta simplificación.
 
-Consulta el [CSV de ejemplo](ejemplos/resultados/semilla_42_p5_completo_2/planetas.csv), generado con cinco planetas, semilla 42 y 243 pasos, y el [reporte de implementación](REPORTE.md) para reproducir las pruebas.
+## Ventana
+
+**Espacio** pausa; **R** reinicia la configuración y semilla; **N** vuelve al menú; **S** o **Esc** guarda y sale. Las teclas **1** y **2** seleccionan velocidades 1× y 100×. **Q/E** alejan o acercan la vista; el botón izquierdo del ratón arrastra la cámara. El zoom también escala el dibujo de los cuerpos. Los colores y tamaños son ilustrativos.
+
+## Física
+
+El Sol permanece fijo en el origen. La aceleración de cada planeta suma la gravedad del Sol y de todos los demás planetas. Los cálculos usan `double` y la ley de gravitación universal de Newton. Velocity Verlet usa un paso constante de 3600 s:
+
+```text
+r_nuevo = r + v·dt + ½·a·dt²
+v_nuevo = v + ½·(a + a_nueva)·dt
+```
+
+Se calculan primero las posiciones nuevas de **todos** los planetas, luego todas las aceleraciones nuevas y por último sus velocidades. En modo manual, `srand(semilla)` inicializa `rand()`. El ángulo inicial es aleatorio; la rapidez de referencia es `sqrt(G·M·(1 ± e)/r)`, con `e` entre 0,02 y 0,08 y signo aleatorio. La velocidad se dirige como `(-sen θ, cos θ)`, perpendicular al radio. Las perturbaciones posteriores pueden cambiar la excentricidad y producir encuentros.
+
+El programa detiene la integración si durante un paso la separación estimada baja de 0,06 UA con la estrella o 0,03 UA entre planetas. Conserva el último estado válido. Estos son umbrales numéricos de seguridad, no radios físicos. Elimina planetas que superan 15 UA en sistemas manuales o 60 UA en el perfil Solar. Una inestabilidad puede surgir de las interacciones físicas; el paso fijo añade error numérico, especialmente cerca de encuentros; los umbrales y el dominio también pueden detener artificialmente una corrida. El modelo es plano y no permite que la estrella retroceda.
+
+## Archivos y pruebas
+
+Cada ejecución crea directamente en el directorio de trabajo un par nuevo `planetas_N.txt` y `ejecucion_N.txt`, comenzando en N=1. No sobrescribe pares previos. `planetas_N.txt` es CSV, ordenado por tiempo, con masa, posición, velocidad, rapidez, aceleración y estado de cada planeta. Se registra el inicio, cada 120 pasos, una salida de dominio y el estado final. `ejecucion_N.txt` registra semilla, masa estelar, cantidad inicial, paso temporal, encuentros, salidas y motivo de fin. Distingue encuentro, salida de todos los cuerpos, error de escritura, cierre voluntario y límite de pasos. Ambos se escriben con `ofstream` y `setprecision(10)`; se comprueba que puedan abrirse y escribirse. Un error de archivo devuelve el programa al menú.
+
+```powershell
+python pruebas\validar.py build-numerico\SimuladorGravitatorio.exe
+python pruebas\comparar_pasos.py build-numerico\SimuladorGravitatorio.exe
+python pruebas\ventana.py build-e0\SimuladorGravitatorio.exe
+g++ -std=c++17 -DSIMULADOR_SIN_MAIN main.cpp pruebas\memoria.cpp -o "$env:TEMP\simulador-memoria.exe"
+& "$env:TEMP\simulador-memoria.exe"
+g++ -std=c++17 -DSIMULADOR_SIN_MAIN main.cpp pruebas\estados.cpp -o "$env:TEMP\simulador-estados.exe"
+$prueba = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $prueba | Out-Null
+Push-Location $prueba
+& "$env:TEMP\simulador-estados.exe"
+Pop-Location
+```
+
+`pruebas/comparar_versiones.py` compara esta versión con el ejecutable anterior, si se dispone de él. La prueba de 1800 s se ejecuta fuera del programa final. El [UML](UML.md) y el [reporte](REPORTE.md) describen la estructura y los resultados.
+
+## Asistencia de IA
+
+La visualización SFML se desarrolló con asistencia de IA. También hubo asistencia de IA en la revisión y modificación del motor físico, menú, exportación, pruebas y documentación. Los parámetros y criterios físicos fueron fijados por el proyecto; el equipo debe poder explicar las ecuaciones y las limitaciones durante la exposición.
