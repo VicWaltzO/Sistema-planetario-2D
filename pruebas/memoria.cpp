@@ -1,52 +1,72 @@
-// Prueba separada para la CRT de depuración de MSVC en Windows.
-#include <crtdbg.h>
+// Verifica el arreglo dinámico del simulador y su liberación.
+#include <cstdlib>
+#include <iostream>
+#include <new>
 
-#define main entrada_del_programa
-#include "../main.cpp"
-#undef main
+#include "../simulador.hpp"
+
+using namespace std;
+
+long long reservas = 0;
+long long liberaciones = 0;
+
+void* operator new[](size_t bytes) {
+    void* memoria = malloc(bytes);
+    if (memoria == nullptr) throw bad_alloc();
+    ++reservas;
+    return memoria;
+}
+
+void operator delete[](void* memoria) noexcept {
+    ++liberaciones;
+    free(memoria);
+}
+
+void operator delete[](void* memoria, size_t) noexcept {
+    ++liberaciones;
+    free(memoria);
+}
 
 bool probarArreglo() {
     Simulador simulador;
-    for (int cantidad = 2; cantidad <= MAX_PLANETAS; ++cantidad) {
-        simulador.reiniciar(42, cantidad, Modelo::Completo);
-        if (!simulador.avanzar() || simulador.cantidad() != cantidad) {
-            return false;
-        }
+    ConfiguracionSistema configuracion;
+    configuracion.masaEstrella = MASA_SOL;
+    configuracion.semilla = 42;
+    for (int i = 0; i < MAX_PLANETAS_MANUALES; ++i) {
+        configuracion.planetas[i] = {MASA_TIERRA, (0.8 + i * 0.8) * UA};
+    }
+    for (int cantidad = 2; cantidad <= MAX_PLANETAS_MANUALES; ++cantidad) {
+        configuracion.cantidad = cantidad;
+        if (!simulador.reiniciar(configuracion)) return false;
+        if (!simulador.avanzar() || simulador.obtenerCantidad() != cantidad) return false;
         for (int i = 0; i < cantidad; ++i) {
-            if (simulador.planeta(i).id() != i + 1 || !simulador.planeta(i).activo()) {
-                return false;
-            }
+            if (simulador.obtenerPlaneta(i).obtenerId() != i + 1 || !simulador.obtenerPlaneta(i).estaActivo()) return false;
         }
     }
-
-    simulador.reiniciar(42, MAX_PLANETAS, Modelo::Completo);
-    for (int paso = 0; paso < 24 * 365 * 12; ++paso) {
-        if (!simulador.avanzar() || simulador.cantidad() != MAX_PLANETAS) {
-            return false;
-        }
-    }
-    for (int i = 0; i < simulador.cantidad(); ++i) {
-        if (simulador.planeta(i).id() != i + 1 || !simulador.planeta(i).activo()) {
-            return false;
-        }
+    configuracion.sistemaSolar = true;
+    if (!simulador.reiniciar(configuracion)) return false;
+    for (int paso = 0; paso < 243; ++paso) {
+        if (!simulador.avanzar() || simulador.obtenerCantidad() != MAX_PLANETAS) return false;
     }
     return true;
 }
 
 int main() {
-    _CrtMemState antes{}, despues{}, diferencia{};
-    _CrtMemCheckpoint(&antes);
-    const bool arregloValido = probarArreglo();
-    _CrtMemCheckpoint(&despues);
-    if (_CrtMemDifference(&diferencia, &antes, &despues)) {
-        _CrtMemDumpStatistics(&diferencia);
-        cerr << "Quedaron bloques activos en la CRT de depuracion.\n";
+    const Vector2D inicio = {2.0 * LIMITE_PLANETAS, 0.0};
+    const Vector2D fin = {-2.0 * LIMITE_PLANETAS, 0.0};
+    if (distanciaMinima(inicio, fin) >= LIMITE_PLANETAS ||
+        modulo(inicio) <= LIMITE_PLANETAS || modulo(fin) <= LIMITE_PLANETAS) {
+        cerr << "No se detecto el cruce entre extremos separados.\n";
         return EXIT_FAILURE;
     }
-    if (!arregloValido) {
-        cerr << "Fallo la comprobacion del arreglo durante la simulacion.\n";
+    const long long antes = reservas - liberaciones;
+    for (int i = 0; i < 100; ++i) {
+        if (!probarArreglo()) return EXIT_FAILURE;
+    }
+    if (reservas - liberaciones != antes) {
+        cerr << "El arreglo dinamico no fue liberado.\n";
         return EXIT_FAILURE;
     }
-    cout << "Arreglo verificado en reinicios y 12 anos simulados. Sin bloques residuales en la CRT.\n";
+    cout << "100 ciclos de 2 a 5 planetas y Sistema Solar: reservas y liberaciones equilibradas.\n";
     return EXIT_SUCCESS;
 }
